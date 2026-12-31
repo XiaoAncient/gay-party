@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第一人稱原型</title>
-<meta name="claude:search" content="第一人稱搜打撤遊戲原型，漫畫墨線畫風的夜間林場、礦場和市區，單人。從安全屋出發，搜箱子、和敵人交戰，走到撤離點把東西帶回倉庫，再跟商人買賣、升級、改槍，會自動存檔。用鍵盤滑鼠玩，可以調靈敏度、視角。First-person extraction shooter, FPS game prototype.">
+<meta name="claude:search" content="第一人稱搜打撤遊戲原型，漫畫墨線畫風的夜間林場、礦場和市區，另外有守窗戶的殭屍模式，單人。從安全屋出發，搜箱子、和敵人交戰，走到撤離點把東西帶回倉庫，再跟商人買賣、升級、改槍，會自動存檔。用鍵盤滑鼠玩，可以調靈敏度、視角。First-person extraction shooter, FPS game prototype.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="demo/fps.css">
 <link rel="stylesheet" href="demo/fps/bag.css">
@@ -28,8 +28,9 @@
   <svg id="wheel" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
   <svg id="ripples" aria-hidden="true"></svg>
   <svg id="watch" viewBox="-200 -200 400 400" aria-hidden="true"></svg>
+  <svg id="behind" viewBox="-220 -220 440 440" aria-hidden="true"></svg>
   <div id="arrow" hidden></div>
-  <div id="raid"><canvas id="map" width="110" height="110"></canvas><div id="time"></div><div id="exits"></div><div id="cash" hidden></div></div>
+  <div id="raid"><canvas id="map" width="110" height="110"></canvas><div id="time"></div><div id="exits"></div><div id="cash" hidden></div><div id="zm" hidden></div></div>
   <div id="range"></div>
   <div id="feed"></div>
   <div id="toast"></div>
@@ -55,8 +56,9 @@
     <p id="noaid" hidden>你身上沒有槍。大廳的商人那裡可以領免費補給（手槍、子彈、繃帶、夾板），領了按 Tab，對槍按右鍵裝上。</p>
     <p id="intel"></p>
     <p id="schoolnote" hidden>第一次自己出發會先進新手教學：一張小地圖，約 5 分鐘。用的是借的槍，死了會重來，你的東西不會掉；在裡面搜到的可以帶回來。</p>
-    <div class="btns"><button class="go" id="leave">出發</button><button class="no" id="skip" hidden>跳過教學，直接出發</button><button class="no" id="stay">先不要</button><button class="no" id="schoolgo" hidden>新手教學</button><button class="no" id="testgo">測試房間</button></div>
+    <div class="btns"><button class="go" id="leave">出發</button><button class="no" id="skip" hidden>跳過教學，直接出發</button><button class="no" id="stay">先不要</button><button class="no" id="schoolgo" hidden>新手教學</button><button class="no" id="zombiego">殭屍模式</button><button class="no" id="testgo">測試房間</button></div>
     <form id="pass" hidden autocomplete="off"><label for="passbox">測試房間的密碼</label><input id="passbox" type="password" maxlength="32" autocomplete="off"><button class="no">進入</button></form>
+    <p id="zombienote">殭屍模式：在廢棄的療養院撐下去，看你能撐到第幾回合。打殭屍拿分數，用分數買槍、開門、抽神秘箱。不用帶裝備，存檔不會動。目前只能一個人玩。</p>
     <p id="passmsg" role="status"></p>
     <section id="netbox" hidden></section>
   </div>
@@ -101,10 +103,11 @@
       <p id="roominfo" hidden>房間開在房主的網頁裡：房主要用電腦開，網頁不能關，切到別的分頁沒關係。房號是靠 <a href="https://peerjs.com" target="_blank" rel="noopener">PeerJS</a> 的免費服務找到對方的，找到之後兩台電腦直接連；直接連不上的時候，加密過的內容會由它轉送。連線的人（和這個服務）看得到彼此的 IP，房號只給認識的人。</p>
       <p>準星旁邊的弧線指著正在注意你的人：白色剛看到、黃色過來找、紅色發現了，蹲著、趴著、不動比較慢被發現。把燈關掉只剩月光，看不遠，但是還沒發現你的人要更靠近才看得到你；開槍、出聲音照樣會被發現。上面方位尺的三角形是撤離點（綠色開著、黃色快開了）。</p>
       <p>聽得到、看不到的聲音會畫成漣漪，不在畫面裡的在邊邊畫小三角：灰白色腳步、橘色槍聲、紅色喊叫、土黃色開門。越遠位置越不準，可以在上面的「聲音提示」關掉。跑步的腳步聲傳得最遠，碎石、水、木板橋上更大聲，蹲著幾乎沒有聲音。</p>
+      <p>殭屍模式（出發的門可以選）：殭屍從窗戶爬進來，站在窗邊按住 F 釘木板；打中、打倒、爆頭、釘木板都有分數，拿來買牆上的槍、開門、抽神秘箱。準星旁邊的紅色三角是背後靠過來的殭屍。血一陣子沒被打到會自己回，倒下就結束。</p>
     </section>
     <section class="keys">
       <h2>素材</h2>
-      <p>照片材質、樹木、手槍、狙擊槍、木箱，還有背包裡相機、懷錶、打火機、花瓶等八樣東西的模型：<a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>（CC0，公眾領域），其他物品是自己做模型再畫成圖的。介面的字型：思源黑體繁中 Noto Sans TC（Adobe，SIL Open Font License 1.1）。槍聲、槍的機件聲：The Free Firearm Sound Library（CC0）。配樂（OpenGameArt，都是 CC0）：Tragic ambient main menu（brandon75689）、Post-Apocalyptic Morning（MintoDog）、Deep Humidity（TinyWorlds）、Insistent: background loop（yd）、Dark Cavern Ambient（Paul Wortmann）、EmptyCity: Background Music（yd）。腳步聲：qubodup、Fantozzi、Corsica_S、Mehmet Adil、Peludo 的錄音（OpenGameArt，CC0）。中彈、倒下的叫聲是真人錄的（HaelDB、thebardofblasphemy，CC0），說話聲是電腦產生的（Kokoro 語音模型）。</p>
+      <p>照片材質、樹木、手槍、狙擊槍、木箱，還有背包裡相機、懷錶、打火機、花瓶等八樣東西的模型：<a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>（CC0，公眾領域），其他物品是自己做模型再畫成圖的。介面的字型：思源黑體繁中 Noto Sans TC（Adobe，SIL Open Font License 1.1）。槍聲、槍的機件聲：The Free Firearm Sound Library（CC0）。配樂（OpenGameArt，都是 CC0）：Tragic ambient main menu（brandon75689）、Post-Apocalyptic Morning（MintoDog）、Deep Humidity（TinyWorlds）、Insistent: background loop（yd）、Dark Cavern Ambient（Paul Wortmann）、EmptyCity: Background Music（yd）、Night of the Streets [Horror/Suspense]（nene）。腳步聲：qubodup、Fantozzi、Corsica_S、Mehmet Adil、Peludo 的錄音（OpenGameArt，CC0）。中彈、倒下的叫聲是真人錄的（HaelDB、thebardofblasphemy，CC0），說話聲是電腦產生的（Kokoro 語音模型）。</p>
     </section>
   </div>
 </div>

@@ -26,6 +26,9 @@ const BLOCK = {
   [B.BARRIER]: [204, 176, 104], [B.BARRIER_DMG]: [204, 176, 104],
   [B.WRECK]: [160, 92, 62],
   [B.ENTRANCE]: [224, 182, 76], [B.STAIRS]: [224, 182, 76], [B.MANHOLE]: [230, 226, 200], [B.MANHOLE_LOCKED]: [184, 84, 58],
+  ...Object.fromEntries(Array.from({ length: 7 }, (_, n) => [B.BOARDS_0 + n, [206 - n * 8, 84 + n * 13, 56 + n * 4]])),
+  [B.BUYDOOR]: [214, 74, 54], [B.WALLBUY]: [240, 234, 214], [B.MYSTERYBOX]: [96, 176, 232], [B.AMMOBOX]: [150, 176, 84],
+  [B.PERK]: [178, 118, 160], [B.PAP]: [150, 118, 190], [B.TURRETBOX]: [112, 142, 118], [B.FLAMEBOX]: [178, 112, 76], [B.TRAP]: [204, 164, 72],
   [B.BREAKER]: [214, 74, 54], [B.BREAKER_ON]: [96, 200, 110],
 };
 export const tileColor = (map, i) => BLOCK[map.block[i]] ?? FLOOR[map.floor[i]] ?? INK;

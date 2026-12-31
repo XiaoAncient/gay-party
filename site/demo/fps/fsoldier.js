@@ -1,6 +1,7 @@
 
 import { headDetail, limbDetail, torsoDetail } from './fdetail.js';
 import { CITY_OUTFITS, ownHead } from './fcityfoe.js';
+import { HORDE_OUTFITS } from './fhorde.js';
 import { mercKit, scavHat, scavLimbs, scavTorso } from './fscav.js';
 import { Geo, ring, flatRing } from './fshape.js';
 import { fist } from './fguns.js';
@@ -26,7 +27,7 @@ for (const c of PLAYER_COLORS) OUTFITS.push({ coat: ['cloth', rgb(c.body, 1.25)]
 const FOREMAN = OUTFITS.length;
 OUTFITS.push({ coat: ['cloth', [0.86, 0.6, 0.2]], pants: ['cloth', [0.6, 0.42, 0.16]], vest: [0.2, 0.17, 0.13], head: 'hard', hat: [1.25, 0.98, 0.26], hair: [0.16, 0.12, 0.09], beard: true, noBand: true, boss: true });
 const WHO = { scav: [0, 1, 2, 3, 4], merc: [5, 6], boss: [7], sniper: [8], zombie: [9, 10], mistman: [11], merchant: [12], foreman: [FOREMAN] };
-for (const [k, list] of Object.entries(CITY_OUTFITS)) WHO[k] = list.map((o) => OUTFITS.push(o) - 1);
+for (const [k, list] of Object.entries({ ...CITY_OUTFITS, ...HORDE_OUTFITS })) WHO[k] = list.map((o) => OUTFITS.push(o) - 1);
 export const outfitOf = (e) => {
   if (e.kind === 'player') return PALS + colorOf(e.color);
   const list = WHO[e.type] ?? WHO.scav;

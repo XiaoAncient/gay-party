@@ -1,5 +1,5 @@
 
-import { WALL_H, BODY, SHAPES } from './fdata.js';
+import { WALL_H, BODY, SHAPES, ZOMB } from './fdata.js';
 import { partsAt } from './fsolid.js';
 import { isHall, rockCells } from './fmine.js';
 import { ceilAt } from './fcity.js';
@@ -241,7 +241,7 @@ export function rayBody(e, o, d, max) {
     return out;
   }
   if (e.prone) {
-    for (const k of BODY.lying) near(sphere(o, d, max, e.x - Math.cos(e.yaw) * k, e.y - Math.sin(e.yaw) * k, BODY.lyingZ + (e.lift ?? 0), BODY.lyingR));
+    for (const k of BODY.lying) if (e.type !== 'crawler' || k < ZOMB.short) near(sphere(o, d, max, e.x - Math.cos(e.yaw) * k, e.y - Math.sin(e.yaw) * k, BODY.lyingZ + (e.lift ?? 0), BODY.lyingR));
     return out;
   }
   const z = (e.hop ?? 0) + (e.lift ?? 0);

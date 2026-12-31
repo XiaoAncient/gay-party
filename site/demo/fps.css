@@ -82,6 +82,18 @@ html, body { height: 100%; overflow: hidden; background: #0c0f10; color: #f0e8d0
 .bar i { display: block; height: 100%; background: #e8dfc4; }
 .bar.thin { height: 8px; margin-top: -3px; }
 .bar.thin i { background: #6f9fb4; }
+#behind { position: absolute; left: 50%; top: 50%; width: 440px; height: 440px; transform: translate(-50%, -50%); overflow: visible; }
+#behind path { fill: #ff3b24; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+#raid.zombies #time { width: max-content; margin-left: auto; white-space: nowrap; }
+#zm .power { font-size: 15px; font-weight: 900; color: #7af098; }
+#zm .list { margin-top: 4px; }
+#zm .list div { display: flex; justify-content: flex-end; align-items: baseline; gap: 4px; }
+#zm .list span { margin-right: auto; color: #ffffffb0; }
+#zm .list b { font: 900 26px/1.2 var(--num); color: #ffd45f; }
+#zm .list i, #zm .list em { font-style: normal; color: #ffffffb0; }
+#zm .list em { margin-left: 8px; }
+#zm .pop { height: 24px; font: 900 19px/1.2 var(--num); color: #ffd45f; }
+#zm .pop.less { color: #ff8a6a; }
 #ammo { right: 28px; bottom: 24px; text-align: right; }
 #ammo span { display: block; font-size: 12px; color: #ffffffb0; letter-spacing: 1px; }
 #ammo strong { font: 900 38px/1.05 var(--num); }

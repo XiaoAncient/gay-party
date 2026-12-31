@@ -1,4 +1,13 @@
 // 網頁版用的（tools/webdemo.mjs 做的）
+export function passArrive() {
+  throw new Error('網頁版沒有 passArrive');
+}
+export function passHas() {
+  throw new Error('網頁版沒有 passHas');
+}
+export function passRecHas() {
+  throw new Error('網頁版沒有 passRecHas');
+}
 export function passengerUse() {
   throw new Error('網頁版沒有 passengerUse');
 }

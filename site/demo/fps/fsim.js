@@ -32,9 +32,13 @@ import { createTestRoom, respawnTester } from '../../src/sim/testroom.js';
 import { hasStim, isNeedle } from '../../src/sim/stims.js';
 import { NOISE, PLAYER, VISION } from '../../src/config.js';
 import { ENEMIES } from '../../src/data/enemies.js';
+import { ZOMBIE_MAP } from '../../src/data/maps.js';
 import { BODY, DOORS, DT, FREE_KIT, GORE, GUNPLAY, GUN_KG, IMPULSE, JUMP, LAMP_OFF, MOVES, NET, NIGHT, PRESS, RANGE, RECOIL, RELOAD, SHAPES, SHOVE, TEST, TUNE, WHIZ } from './fdata.js';
 import { pushOut, vaultSpot } from './fsolid.js';
 import { sitesOf } from './fmine.js';
+import { NO_LEGS } from './fhorde.js';
+import { ONLY, asylumRoof, climbing, areaAt } from './fzombie.js';
+import { updateZombie, updateZombieMode } from '../../src/sim/zombies.js';
 import { buildSchool, schoolAgain, schoolRoof, teach } from './fschool.js';
 import { cityRoofs, citySites } from './fcity.js';
 import { climb, cross, crossing, floorOf, settle, stackCity, tail } from './fstack.js';
@@ -100,6 +104,12 @@ export function createSchool(seed, { tune = TUNE } = {}) {
   const w = buildSchool(seed);
   for (const t of w.targets) dress(t);
   return dressUp(w, seed, tune, null, schoolRoof());
+}
+export function createZombies(seed, { tune = TUNE } = {}) {
+  const w = createRaid(seed, null, { map: ZOMBIE_MAP });
+  w.zm.only = ONLY;
+  w.horde = true;
+  return dressUp(w, seed, tune, null, asylumRoof(w.map));
 }
 export function schoolRetry(w) {
   const p = dressPlayer(schoolAgain(w));
@@ -179,6 +189,7 @@ export function step(w, cmd) {
   }
 }
 export function stepAll(w, cmds) {
+  const ev0 = w.events.length;
   w.tick++;
   w.time += DT;
   for (const e of w.entities) {
@@ -200,8 +211,12 @@ export function stepAll(w, cmds) {
   if (!w.pve) flung(w);
   w.lasers = sniperLasers(w);
   launch(w);
+  if (w.horde) {
+    updateZombieMode(w, DT, ev0);
+    for (const e of w.enemies) climbing(w, e);
+  }
   for (const o of w.players.slice()) if (o.result?.extracted) removePlayer(w, o.id);
-  if (w.entities.length !== w.count) collect(w);
+  if (w.horde || w.entities.length !== w.count) collect(w);
   for (const e of w.enemies) follow(w, e);
   if (w.pals) for (const e of w.entities) if (e.kind === 'player' && e.dead) e.deadT += DT;
   for (const p of w.players) shove(w, p);
@@ -315,6 +330,7 @@ function stepNpc(w, e) {
   cross(w, e, before);
 }
 function think(w, e) {
+  if (e.horde) return updateZombie(w, e, DT);
   const prey = preyOf(w, e);
   if (e.beast || !prey) {
     const { awareness: was, state } = e;
@@ -1004,7 +1020,9 @@ function died(w, v, e) {
     if (w.players.length < 2 && !w.pve && !w.pals) return;
   }
   e.death = deathOf(w, e, b, head, v.gibbed);
-  w.out.push({ type: 'kill', id: e.id, by: v.by, name: e.name, kind: e.type, beast: Boolean(e.beast), x: e.x, y: e.y, death: e.death.type, gone: e.death.gone, dir: { ...b.d }, head, gun: b.gun });
+  const { gone } = e.death;
+  if (e.type === 'crawler') e.death.gone = [...new Set([...gone.filter((g) => !/shin|thigh/.test(g)), ...NO_LEGS])];
+  w.out.push({ type: 'kill', id: e.id, by: v.by, name: e.name, kind: e.type, beast: Boolean(e.beast), x: e.x, y: e.y, death: e.death.type, gone: e.type === 'crawler' ? gone.filter((g) => !/shin|thigh/.test(g)) : gone, dir: { ...b.d }, head, gun: b.gun });
 }
 function heard(w, n) {
   const id = n.sourceId;
@@ -1038,6 +1056,7 @@ const MINE_NAMES = { house: '民宅', dorm: '礦工宿舍', canteen: '食堂', p
 const NAMES = { house: '民宅', cabin: '小屋', shed: '工具間', ruin: '廢墟', visitor: '遊客中心', station: '林場車站', busstop: '巴士站', freightcar: '貨車廂' };
 export function placeName(w) {
   if (w.safehouse) return '安全屋';
+  if (w.horde) return areaAt(w.player.x, w.player.y)?.name ?? '';
   const room = floorOf(w, w.player.x, w.player.y);
   if (room) return room.stack.at[room.f].label;
   const zone = zoneOf(w, w.player.x, w.player.y);

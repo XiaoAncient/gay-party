@@ -9,6 +9,8 @@ import { PROP } from './fplants.js';
 import { zoneOf } from '../../src/sim/zones.js';
 import { wellAt } from './fstack.js';
 import { alongX, doorFrame, isDoor } from './fdoor.js';
+import { asylumBlock, isBoards } from './fasylum.js';
+import { AREAS } from '../../src/data/asylum.js';
 import { LOOKS, belt, isBelt, machine, rockTop, table } from './fmine.js';
 import { MAIN_W, PARAPET, ROOMS, SHOPS, breaker, ceilAt, ceiling, container, curbs, entrance, floorTint, furnish1, grate, inPipe, lanes, manhole, inHut, onRoof, pipes, blindWindow, shellAt, shellBlock, skyline, stairs, topTint, tracks, zoneDark } from './fcity.js';
 import { VAN, bagsTurned, crateLook, fenceLinks, rockLook, treeLook, wreckAt } from './fsolid.js';
@@ -44,7 +46,7 @@ export function lightField(w) {
   let q = [];
   const inside = (i) => roof[i] === 1 && !isStructure(map.block[i]);
   for (let i = 0; i < L.length; i++) if (roof[i]) L[i] = w.zoneGrid?.[i] ? zoneDark(w, i % map.w, Math.floor(i / map.w)) : 0.2;
-  const open = { [B.WINDOW]: 0.86, [B.DOOR]: 0.34, [B.DOOR_OPEN]: 0.95 };
+  const open = { ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((n) => [B.BOARDS_0 + n, 0.7])), [B.WINDOW]: 0.86, [B.DOOR]: 0.34, [B.DOOR_OPEN]: 0.95 };
   for (let i = 0; i < L.length; i++) {
     if (!inside(i)) continue;
     let v = 0;
@@ -97,6 +99,13 @@ export function houseStyles(w) {
   const { map, roof } = w;
   const style = new Uint8Array(map.w * map.h);
   if (w.home) return style.fill(2);
+  if (w.horde) {
+    for (let i = 0; i < roof.length; i++) if (roof[i]) {
+      const [x, y] = [i % map.w, Math.floor(i / map.w)];
+      style[i] = y >= AREAS[0].y - 1 ? 17 : x >= AREAS[3].x - 1 ? 19 : 18;
+    }
+    return style;
+  }
   for (let s = 0; s < roof.length; s++) {
     if (!roof[s] || style[s]) continue;
     const q = [s];
@@ -128,6 +137,8 @@ export const STYLE = {
   10: ['stone', 'inner', 'concrete', [[1.15, 0.74, 0.6], WHITE]], 11: ['plaster', 'inner', 'concrete', [[1.05, 1.05, 1], WHITE], [0.3, 0.95, 0.5]], 12: ['plaster', 'inner', 'stone', [[1.05, 0.88, 0.66], WHITE], [1.35, 0.4, 0.24]],
   13: ['concrete', 'concrete', null, [[0.7, 0.74, 0.66], [0.85, 0.85, 0.82]], [0.42, 0.46, 0.34]], 14: ['concrete', 'inner', null, [[0.92, 0.95, 1], WHITE], [0.32, 0.5, 0.86]], 15: ['stone', 'inner', 'stone', [[1.05, 1, 0.92], WHITE], [1.2, 0.95, 0.4]],
   16: ['stone', 'inner', 'concrete', [[1.2, 0.76, 0.62], WHITE], [0.95, 0.88, 0.72]],
+  17: ['stone', 'plaster', 'concrete', [[0.86, 0.88, 0.84], [1.02, 0.98, 0.86]], null, [0.6, 0.72, 0.56]], 18: ['stone', 'plaster', 'concrete', [[0.86, 0.88, 0.84], [1.04, 1.02, 0.92]], null, [0.5, 0.72, 0.68]],
+  19: ['stone', 'plaster', 'concrete', [[0.86, 0.88, 0.84], [0.92, 0.98, 1]], null, [0.52, 0.62, 0.74]],
   20: ['inner', 'inner', null, [WHITE, [1, 1, 0.98]], null, [0.72, 0.78, 0.86]], 21: ['plaster', 'plaster', null, [WHITE, [1.05, 1.06, 1.02]], null, [0.55, 0.88, 0.76]], 22: ['plaster', 'plaster', null, [WHITE, [1.08, 1, 0.88]], null, [1.02, 0.6, 0.48]],
   23: ['inner', 'inner', null, [WHITE, [1.05, 1.02, 0.92]], null, [0.5, 0.74, 0.54]], 24: ['plaster', 'plaster', null, [WHITE, [0.95, 0.97, 1]], null, [0.42, 0.52, 0.78]], 25: ['plaster', 'plaster', null, [WHITE, [0.84, 0.88, 0.74]], null, [0.5, 0.62, 0.5]],
   26: ['concrete', 'concrete', null, [WHITE, [1.1, 1.1, 1.08]], null, [0.5, 0.62, 0.8]], 27: ['stone', 'stone', null, [WHITE, [0.62, 0.68, 0.56]], null, [0.42, 0.48, 0.36]],
@@ -369,7 +380,7 @@ function blockMesh(g, put, w, x, y, id, inside) {
   const { map } = w;
   const at = (dx, dy) => (oob(map, x + dx, y + dy) ? B.NONE : map.getBlock(x + dx, y + dy));
   const h = (n) => hash2(x, y, n);
-  const st = STYLE[w.roof[y * map.w + x] ? w.style[y * map.w + x] : map.sites?.mine ? 9 : 0] ?? STYLE[0];
+  const st = STYLE[w.roof[y * map.w + x] ? w.style[y * map.w + x] : map.sites?.mine ? 9 : w.horde ? 17 : 0] ?? STYLE[0];
   const room = inside(x, y);
   const lit = room ? w.light[y * map.w + x] : 1;
   const SIDES = [[0, -1, 'z-'], [0, 1, 'z+'], [-1, 0, 'x-'], [1, 0, 'x+']];
@@ -393,7 +404,10 @@ function blockMesh(g, put, w, x, y, id, inside) {
         g.set(mats[1], st[5]);
         sideFace(g, x, y, dx, dy, z0, 1.1, L);
         if (st === STYLE[ROOMS.sewer] && z1 === top) pipes(g, x, y, [dx, dy], L);
-      } else sideFace(g, x, y, dx, dy, z0, z1, L);
+      } else {
+        if (inn && st[5] && z0 === 0 && z1 <= 1.1 && mats === st) g.set(mats[1], st[5]);
+        sideFace(g, x, y, dx, dy, z0, z1, L);
+      }
       if (!inn && mats[2] && z0 === 0) {
         g.set(mats[2], [0.95, 0.95, 0.95], 0.85);
         const t = 0.05;
@@ -419,6 +433,7 @@ function blockMesh(g, put, w, x, y, id, inside) {
   const ew = alongX(map, x, y);
   const bar = (a0, z0, b0, a1, z1, b1, e = 0.01) => (ew ? g.box(x + a0, z0, y + b0, x + a1, z1, y + b1, e) : g.box(x + b0, z0, y + a0, x + b1, z1, y + a1, e));
   const box = (x0, z0, y0, x1, z1, y1, e = 0.012) => g.box(x + x0, z0, y + y0, x + x1, z1, y + y1, e);
+  if (w.horde && asylumBlock(g, w, x, y, id, { wall, lit, mats: st })) return;
   switch (id) {
     case B.WALL:
       if (layer && onRoof(map, x, y)) {

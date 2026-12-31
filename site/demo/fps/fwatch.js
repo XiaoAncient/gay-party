@@ -12,6 +12,7 @@ export function bearing(a) {
 export function marks(w, yaw, red = new Map()) {
   const p = w.player;
   const out = [];
+  if (w.horde) return out;
   for (const e of w.enemies) {
     const t = red.get(e.id) ?? 0;
     const fight = e.hot;

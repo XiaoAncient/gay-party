@@ -1,4 +1,20 @@
 // 網頁版用的（tools/webdemo.mjs 做的）
+export function soundAlarm() {
+  throw new Error('網頁版沒有 soundAlarm');
+}
+export function giveBag() {
+  throw new Error('網頁版沒有 giveBag');
+}
+export function tradeHostage() {
+  throw new Error('網頁版沒有 tradeHostage');
+}
+export function diffOf() {
+  throw new Error('網頁版沒有 diffOf');
+}
+export const DRILL_KINDS = ["vault","safe","hack","truck"];
+export function addBag() {
+  throw new Error('網頁版沒有 addBag');
+}
 export function heistTargets() {
   throw new Error('網頁版沒有 heistTargets');
 }
@@ -16,22 +32,6 @@ export function heistPen() {
 }
 export function heistRevived() {
   throw new Error('網頁版沒有 heistRevived');
-}
-export function diffOf() {
-  throw new Error('網頁版沒有 diffOf');
-}
-export function soundAlarm() {
-  throw new Error('網頁版沒有 soundAlarm');
-}
-export function giveBag() {
-  throw new Error('網頁版沒有 giveBag');
-}
-export function tradeHostage() {
-  throw new Error('網頁版沒有 tradeHostage');
-}
-export const DRILL_KINDS = ["vault","safe","hack","truck"];
-export function addBag() {
-  throw new Error('網頁版沒有 addBag');
 }
 export function heistUse() {
   throw new Error('網頁版沒有 heistUse');

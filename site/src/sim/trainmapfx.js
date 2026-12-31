@@ -2,14 +2,17 @@
 export function carAlarmHit() {
   throw new Error('網頁版沒有 carAlarmHit');
 }
+export function mapFxTick() {
+  throw new Error('網頁版沒有 mapFxTick');
+}
+export function carAlarmBlast() {
+  throw new Error('網頁版沒有 carAlarmBlast');
+}
 export function climbTarget() {
   throw new Error('網頁版沒有 climbTarget');
 }
 export function craneTarget() {
   throw new Error('網頁版沒有 craneTarget');
-}
-export function carAlarmBlast() {
-  throw new Error('網頁版沒有 carAlarmBlast');
 }
 export function startClimb() {
   throw new Error('網頁版沒有 startClimb');

@@ -5,7 +5,7 @@ import { Hands, inHurry, raiseAct, raiseKind } from './fhold.js';
 import { Fallen } from './fdown.js';
 import { Medic } from './fmed.js';
 import { DOORS, DT, HOME, MOUSE, MOVES, NIGHT, PING_UI, PLACES, TUNE, TUNE_INFO, QUALITY, SCHOOL, SPAWN_FIGHT, TEST, TOSS } from './fdata.js';
-import { createWorld, createSafe, createSchool, createTest, easy, facingThing, respawn, schoolRetry, step, emptyCmd, dirOf, eyeOf, gunOf, lampOf, PITCH_MAX } from './fsim.js';
+import { createWorld, createSafe, createZombies, createSchool, createTest, easy, facingThing, respawn, schoolRetry, step, emptyCmd, dirOf, eyeOf, gunOf, lampOf, PITCH_MAX } from './fsim.js';
 import { rayBody, rayWorld } from './fray.js';
 import { seenFrom } from './fstack.js';
 import { View, zoomFov } from './fdraw.js';
@@ -14,6 +14,7 @@ import { Sfx } from './faudio.js';
 import { Ambience } from './fambience.js';
 import { MouseFilter, edgeOf, lockMouse } from './fmouse.js';
 import { Watch } from './fwatch.js';
+import { ZombieHud, ZombieShow } from './fzhud.js';
 import { Ripples } from './fripple.js';
 import { Marks, Numbers, choiceOf, pointAt } from './fmarks.js';
 import { TEXT, FpsGuide } from './fguide.js';
@@ -36,6 +37,7 @@ import { throwableOf } from '../../src/sim/throwables.js';
 import { cleanQuickbar } from '../../src/sim/profile.js';
 import { ITEMS, WEAPONS } from '../../src/data/items.js';
 import { NOISE } from '../../src/config.js';
+import { skipToRound } from '../../src/sim/zombies.js';
 import { MAPS } from '../../src/data/maps.js';
 import { upgradeBonus } from '../../src/data/upgrades.js';
 import { syncProfile } from '../../src/sim/safehouse.js';
@@ -81,6 +83,8 @@ const sfx = new Sfx();
 sfx.fetchAll();
 const ambience = new Ambience(sfx);
 const watch = new Watch($('watch'));
+const zhud = new ZombieHud($('zm'), $('behind'));
+const zshow = new ZombieShow();
 const ripples = new Ripples($('ripples'));
 const marks = new Marks($('pings'), $('wheel'));
 const numbers = new Numbers($('numbers'));
@@ -94,7 +98,7 @@ inv.say = (text) => hud.say(text, '', 1.6);
 inv.quick = {
   get: () => bar(),
   set: (list) => {
-    if (w?.test || w?.school) testQuick = cleanQuickbar(list);
+    if (w?.test || w?.school || w?.horde) testQuick = cleanQuickbar(list);
     else if (profile) {
       profile.quickbar = cleanQuickbar(list);
       keep();
@@ -103,7 +107,7 @@ inv.quick = {
   use: (k) => quickUse(k),
 };
 let testQuick = null;
-const bar = () => ((w?.test || w?.school) && testQuick) || (profile?.quickbar ?? quickbar);
+const bar = () => ((w?.test || w?.school || w?.horde) && testQuick) || (profile?.quickbar ?? quickbar);
 const shop = new Shop($('shop'));
 shop.onSay = (bad) => sfx.ui(bad);
 shop.onCase = (what) => (what === 'save' ? keep(true) : sfx.crate(what));
@@ -228,6 +232,15 @@ function goSchool() {
   testQuick = [...bar()];
   enter(createSchool(num('seed', randomSeed()), { tune }));
 }
+function goZombies() {
+  if (w?.safehouse && profile) {
+    syncProfile(w, profile);
+    keep(true);
+  }
+  if (!w?.horde) testQuick = [...bar()];
+  enter(createZombies(num('seed', randomSeed()), { tune }));
+  hud.say('殭屍從窗戶爬進來：站在窗邊按住 F 釘木板，打殭屍拿分數', '', 6);
+}
 function schoolBack() {
   schoolRetry(w);
   settleIn();
@@ -305,6 +318,11 @@ function newGame() {
   if (q.has('school')) {
     w = createSchool(num('seed', 7), { tune });
     if (q.has('x')) Object.assign(w.player, { x: num('x', 0), y: num('y', 0), px: num('x', 0), py: num('y', 0) });
+  } else if (q.has('zombies')) {
+    w = createZombies(num('seed', 7), { tune });
+    if (q.has('zround')) skipToRound(w, num('zround', 1));
+    if (q.has('x')) Object.assign(w.player, { x: num('x', 0), y: num('y', 0), px: num('x', 0), py: num('y', 0) });
+    w.see = q.has('see');
   } else if (q.has('testroom')) {
     w = createTest(num('seed', 7), { tune, cls: num('cls', dummy) });
     if (q.has('x')) Object.assign(w.player, { x: num('x', 0), y: num('y', 0), px: num('x', 0), py: num('y', 0) });
@@ -332,6 +350,8 @@ function enter(world) {
   view.prepare(p.x, p.y, far(), 4000);
   hud.reset(w);
   watch.reset();
+  zhud.reset();
+  zshow.reset(w);
   ripples.reset();
   marks.reset();
   numbers.reset();
@@ -420,9 +440,9 @@ function menu(on, msg = '') {
   if (on) $('msg').textContent = msg;
   $('go').textContent = ended ? '回安全屋' : w ? '繼續' : '開始';
   $('again').hidden = !w || w.safehouse || ended;
-  $('again').textContent = w?.test ? '離開測試房間' : w?.school ? '離開教學' : '放棄這一局';
-  $('retest').hidden = !(w?.test || w?.school) || ended;
-  $('retest').textContent = w?.school ? '教學重新開始' : '測試房間重新開始';
+  $('again').textContent = w?.test ? '離開測試房間' : w?.horde ? '離開殭屍模式' : w?.school ? '離開教學' : '放棄這一局';
+  $('retest').hidden = !(w?.test || w?.school || w?.horde) || (ended && !w?.horde);
+  $('retest').textContent = w?.horde ? (ended ? '再玩一次' : '殭屍模式重新開始') : w?.school ? '教學重新開始' : '測試房間重新開始';
   $('spect').hidden = !(ended && w?.player.dead && mates().length);
   armed = '';
   $('result').hidden = !ended;
@@ -488,6 +508,10 @@ $('again').addEventListener('click', () => {
     goHome('離開了測試房間');
     return start();
   }
+  if (w.horde) {
+    goHome('離開療養院了');
+    return start();
+  }
   if (w.school) {
     goHome('離開教學了。下次從出發的門可以再玩，也可以按「跳過教學」');
     return start();
@@ -500,7 +524,8 @@ $('again').addEventListener('click', () => {
   quitOnline();
 });
 $('retest').addEventListener('click', () => {
-  if (w.school) goSchool();
+  if (w.horde) goZombies();
+  else if (w.school) goSchool();
   else goTest();
   start();
 });
@@ -722,6 +747,10 @@ function enterTest() {
   }, 60);
 }
 $('testgo').addEventListener('click', openTest);
+$('zombiego').addEventListener('click', () => {
+  if (online?.c) return void ($('passmsg').textContent = '先離開組隊的房間');
+  leave(goZombies);
+});
 $('pass').addEventListener('submit', (e) => {
   e.preventDefault();
   if (online?.c) return void ($('passmsg').textContent = '先離開組隊的房間');
@@ -926,6 +955,7 @@ const nowAim = () => {
 const nowFov = () => zoomFov(tune.fov, itemOf(w.player), smooth(nowAim()));
 let shutT = 9;
 function onEvent(e) {
+  if (w.horde && e.type === 'spot') return;
   view.onEvent(e);
   sfx.onEvent(e, w);
   ambience.onEvent(e, w);
@@ -937,6 +967,8 @@ function onEvent(e) {
     save();
   }
   hud.onEvent(e, w);
+  zhud.onEvent(e);
+  zshow.onEvent(e, w);
   if (e.type === 'hurt' && tune.shake) feel.hitV += (Math.sin(e.from - yaw) >= 0 ? 1 : -1) * 0.55;
   if (e.type === 'portal' && e.me) {
     const at = w.portals.find((o) => Math.hypot(o.ax - w.player.x, o.ay - w.player.y) < 0.6);
@@ -951,7 +983,8 @@ function onEvent(e) {
   else if (e.type === 'ui' && w.safehouse) {
     if (e.ui === 'exit') askDeploy();
     else shop.show(e.ui === 'trader' ? 'trade' : e.ui, e.what);
-  } else if ((e.type === 'win' || e.type === 'lose') && !w.test && !(w.school && e.type === 'lose')) {
+  } else if (e.type === 'zover') finish(2600);
+  else if ((e.type === 'win' || e.type === 'lose') && !w.test && !w.horde && !(w.school && e.type === 'lose')) {
     over();
     finish(e.type === 'win' ? 1200 : 2200);
   }
@@ -1009,6 +1042,10 @@ function finish(ms) {
     } else {
       rows.push(el('h2', o.title ?? '你死了'), el('p', o.reason ?? (o.weapon ? `${o.killer}用${o.weapon}打倒了你，身上的東西都沒了。` : `${o.killer || '敵人'}，身上的東西都沒了。`)), stat);
       put('撐了多久', clock(w.time - (w.since ?? 0)));
+    }
+    if (w.horde) {
+      put('回合', w.zm.over?.round ?? w.zm.round);
+      put('總分', (p.zearned ?? 0).toLocaleString());
     }
     put('打倒', w.kills);
     put('爆頭', w.heads);
@@ -1109,6 +1146,8 @@ function frame(now) {
   }
   shutT += on ? dt : 0;
   watch.update(w, yaw, on ? dt : 0);
+  zhud.update(w, yaw, nowFov(), on ? dt : 0);
+  zshow.update(w, on ? dt : 0);
   ripples.update(p, { yaw, pitch, fov: nowFov(), w: innerWidth, h: innerHeight }, on ? dt : 0);
   sfx.steps = tune.steps;
   const seat = spect ? w.byId.get(w.watch?.id) ?? null : null;
@@ -1156,13 +1195,13 @@ function frame(now) {
   hud.pings = marks.list;
   guided.guide = tune.guide > 0;
   guide.update(playing ? dt : 0, {
-    context: ended || w.test || w.school ? null : w.safehouse ? 'safe' : 'raid', visible: playing && !uiOpen && !p.dead && !AUTO,
+    context: ended || w.test || w.school || w.horde ? null : w.safehouse ? 'safe' : 'raid', visible: playing && !uiOpen && !p.dead && !AUTO,
     lootingStash: Boolean(w.safehouse && w.stash && p.looting === w.stash.id), lootingAny: !w.safehouse && p.looting !== null, invOpen: inv.open && p.looting === null,
     shop: shop.open ? shop.mode : null, deploy: !$('deploy').hidden, aid: profile ? !aidReady(profile) : shop.open, rangeShot: tried, extracting: p.extractT > 0 || Boolean(p.result?.extracted),
   });
   if (guide.context) lessons.off();
   else lessons.update(w, playing && !uiOpen && !p.dead && !p.result && !ended);
-  tips.update(playing ? dt : 0, { w, p, yaw, fov, top: watch.top, red: watch.red.size }, guided.guide && !guide.hiddenByUser && !w.safehouse && !w.test && !w.school && playing && !ended && !uiOpen && !p.dead && !p.downed && !spect && !AUTO);
+  tips.update(playing ? dt : 0, { w, p, yaw, fov, top: watch.top, red: watch.red.size }, guided.guide && !guide.hiddenByUser && !w.safehouse && !w.test && !w.school && !w.horde && playing && !ended && !uiOpen && !p.dead && !p.downed && !spect && !AUTO);
   spot.update(playing ? dt : 0, { w, guide: w.school ? lessons : guide, view: eye, busy: (buttons & 3) !== 0 || spect || Boolean(tips.now), on: tune.spot > 0 });
   $('shop').classList.toggle('want-aid', guided.guide && guide.wantAid);
   inv.update(w);

@@ -1,4 +1,49 @@
 // 網頁版用的（tools/webdemo.mjs 做的）
+export function mileArrive() {
+  throw new Error('網頁版沒有 mileArrive');
+}
+export function legArrive() {
+  throw new Error('網頁版沒有 legArrive');
+}
+export function addStack() {
+  throw new Error('網頁版沒有 addStack');
+}
+export function newRun() {
+  throw new Error('網頁版沒有 newRun');
+}
+export function stationOf() {
+  throw new Error('網頁版沒有 stationOf');
+}
+export function fightOf() {
+  throw new Error('網頁版沒有 fightOf');
+}
+export function personOf() {
+  throw new Error('網頁版沒有 personOf');
+}
+export function applyPerson() {
+  throw new Error('網頁版沒有 applyPerson');
+}
+export function trainPhaseTick() {
+  throw new Error('網頁版沒有 trainPhaseTick');
+}
+export function stationWin() {
+  throw new Error('網頁版沒有 stationWin');
+}
+export function driveOf() {
+  throw new Error('網頁版沒有 driveOf');
+}
+export function keepSpot() {
+  throw new Error('網頁版沒有 keepSpot');
+}
+export function placeAt() {
+  throw new Error('網頁版沒有 placeAt');
+}
+export function trainIntroTick() {
+  throw new Error('網頁版沒有 trainIntroTick');
+}
+export function nextSeg() {
+  throw new Error('網頁版沒有 nextSeg');
+}
 export function cleanRun() {
   throw new Error('網頁版沒有 cleanRun');
 }
@@ -25,17 +70,8 @@ export function trainVote() {
 export function trainPick() {
   throw new Error('網頁版沒有 trainPick');
 }
-export function personOf() {
-  throw new Error('網頁版沒有 personOf');
-}
 export function uniqueName() {
   throw new Error('網頁版沒有 uniqueName');
-}
-export function keepSpot() {
-  throw new Error('網頁版沒有 keepSpot');
-}
-export function placeAt() {
-  throw new Error('網頁版沒有 placeAt');
 }
 export function swapRec() {
   throw new Error('網頁版沒有 swapRec');

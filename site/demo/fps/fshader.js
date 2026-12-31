@@ -132,6 +132,7 @@ const FXFS = `in vec2 vUv; in vec4 vCol; in float vK; in vec3 vP; layout(locatio
 float cut(float v,float at){ float w=max(fwidth(v),1e-4); return smoothstep(at+w,at-w,v); }
 void main(){ gP=vP; vec2 q=vUv*2.0-1.0; float r=length(q); int k=int(vK+0.5);
   if(k==0){ o=vec4(vCol.rgb*smoothstep(1.0,0.3,abs(q.x))*(abs(q.y)<0.5?1.0:0.35),0.0); return; }
+  if(k==8){ float g=max(0.0,1.0-r); o=vec4(vCol.rgb*floor(g*4.0+0.6)*0.25,0.0); return; }
   float n=texture(noise,vUv*0.35+vCol.a*0.7+vP.xz*0.05).r;
   if(k==1||k==5||k==6){
     float m=max(vCol.r,max(vCol.g,vCol.b)); float s,e;

@@ -96,7 +96,7 @@ export const BEASTS = {
     death: { f0: [90, 100], f1: 0.55, dur: [0.7, 0.9], v: 'er', v2: 'u', rat: 24, ratD: 0.8, vib: 4, br: 0.6, lp: 1300, vol: 0.4, bubbles: 6 },
   },
 };
-for (const [kind, set] of Object.entries({ patient: 'runner', mutant: 'bear', sewerhunter: 'runner', sewerpouncer: 'jumper', sewerlurker: 'grabber', sewerboss: 'bear', director: 'zombie' })) BEASTS[kind] = BEASTS[set];
+for (const [kind, set] of Object.entries({ patient: 'runner', mutant: 'bear', sewerhunter: 'runner', sewerpouncer: 'jumper', sewerlurker: 'grabber', sewerboss: 'bear', director: 'zombie', crawler: 'zombie' })) BEASTS[kind] = BEASTS[set];
 const SPEAKS = new Set(['director']);
 const HEAVY = new Set(['bear', 'mutant', 'sewerboss']);
 const HARD = new Set([F.WOOD, F.CONCRETE, F.PLANK, F.ASPHALT, F.GRAVEL, F.RAIL]);
@@ -841,6 +841,60 @@ export class Sfx {
     } else if (e.type === 'ease') {
       if (e.me && e.on) this.noise(DOORS.hold, 0.02, 420, {});
     } else if (e.type === 'lose') this.tone(120, 40, 0.9, 0.5);
+    else if (w.horde) this.horde(e);
+  }
+  horde(e) {
+    const at = { x: e.x, y: e.y, z: 1.2 };
+    const ring = (list, vol, o = {}) => list.forEach(([f, when, dur = 0.25]) => this.tone(f, f * (o.bend ?? 1), dur, vol, { type: 'triangle', wet: 0.3, ...o, when }));
+    if (e.type === 'zround') {
+      for (const when of [0, 1.4]) for (const [k, v] of [[1, 0.5], [2.76, 0.17], [5.4, 0.08], [0.5, 0.22]]) this.tone(98 * k, 96 * k, 3.2, v * (when ? 0.6 : 1), { wet: 0.5, when });
+      if (e.dogs) {
+        this.noise(2.5, 0.35, 500, { rise: 0.02, wet: 0.4 });
+        const to = this.out(null, 40, 0.35, 0.5);
+        if (to) this.cry({ f0: [410, 430], f1: 1.3, dur: [2, 2], v: 'u', v2: 'o', rat: 0, vib: 5, vibD: 0.03, br: 0.3, lp: 3000, vol: 0.3, fm: 1.4 }, to.node, this.ctx.currentTime + 0.6);
+      }
+    } else if (e.type === 'zroundEnd') ring([[220, 0, 2.2], [261.6, 0.18, 2.2], [329.6, 0.36, 2.2], [415.3, 0.54, 2.2]], 0.15, { wet: 0.45 });
+    else if (e.type === 'zboard') {
+      const o = { at, far: e.fix ? 16 : 24 };
+      if (e.fix) {
+        for (const when of [0, 0.14]) {
+          this.tone(560, 280, 0.05, 0.5, { ...o, when });
+          this.noise(0.02, 0.5, 3000, { ...o, type: 'highpass', when });
+        }
+        return void this.tone(320, 190, 0.08, 0.35, { ...o, when: 0.2 });
+      }
+      this.noise(0.09, 0.95, 1800, { ...o, type: 'bandpass', q: 0.8 });
+      this.noise(0.22, 0.7, 450, o);
+      this.tone(170, 85, 0.14, 0.3, { ...o, type: 'sawtooth', lp: 1500 });
+      this.tone(110, 55, 0.12, 0.5, o);
+      for (let i = 0; i < 3; i++) this.tone(rnd(2800, 5000), 2500, 0.02, 0.16, { ...o, type: 'triangle', when: rnd(0.03, 0.12) });
+    } else if (e.type === 'zbox') {
+      const o = { at, far: 32 };
+      if (e.open) ring([659, 784, 988, 784, 880, 1047, 988, 784, 659, 784, 988, 1319].map((f, i) => [f, i * 0.31, 0.32]), 0.2, o);
+      else if (e.leave) {
+        this.tone(600, 90, 1.4, 0.3, o);
+        this.noise(1.2, 0.25, 800, { ...o, type: 'bandpass', q: 0.7, rise: 0.1 });
+      } else if (e.arrive) this.tone(300, 900, 0.8, 0.2, o);
+    } else if (e.type === 'zdoor') {
+      const o = { at, far: 36 };
+      this.noise(0.6, 0.6, 700, { ...o, rise: 0.02 });
+      for (let i = 0; i < 4; i++) this.noise(0.06, 0.45, rnd(900, 2500), { ...o, type: 'bandpass', q: 1.2, when: rnd(0.05, 0.6) });
+      this.tone(90, 40, 0.4, 0.6, { ...o, when: 0.5 });
+    } else if (e.type === 'zdog') {
+      const o = { at, far: 45, wet: 0.4 };
+      this.noise(0.15, 0.7, 2000, { ...o, type: 'highpass' });
+      this.noise(1.2, 0.6, 400, { ...o, rise: 0.02, when: 0.05 });
+    } else if (e.type === 'zdrop') ring([[1319, 0], [1760, 0.08], [2093, 0.16]], 0.14, { at, far: 28, type: 'sine' });
+    else if (e.type === 'zpickup') {
+      if (e.kind === 'nuke') {
+        this.noise(1.6, 0.8, 1500, { rise: 0.01, wet: 0.4 });
+        return void this.tone(60, 22, 1.6, 0.9, { wet: 0.3 });
+      }
+      const tune = { ammo: [523, 659, 784], insta: [392, 523, 392, 523], double: [659, 988, 1319], carpenter: [440, 554, 659] }[e.kind] ?? [880, 1320];
+      ring(tune.map((f, i) => [f, i * 0.1]), 0.18);
+    } else if (e.type === 'zbuy' && e.me) this.noise(0.12, 0.2, 3000, { type: 'bandpass', q: 1, rise: 0.02 });
+    else if ((e.type === 'zgun' || e.type === 'zammo') && e.me) this.file(`cloth_${this.take('cloth', 2)}`, { vol: 0.35, wet: 0.03 });
+    else if (e.type === 'zover') this.tone(110, 55, 2.5, 0.4, { wet: 0.4 });
   }
   step(e) {
     const [g, rate, loud] = STEP.sound[e.floor] ?? STEP.sound[0];
