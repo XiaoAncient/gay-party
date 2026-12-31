@@ -947,7 +947,6 @@ export class Sfx {
       pump: () => (put('m_m12_open', 0.26, at(0.3)), put('m_m12_close', 0.3, at(0.5))),
       turn: () => [['up', 0.26], ['back', 0.42], ['fwd', 0.64], ['down', 0.76]].forEach(([m, u]) => put(`m_mosin_${m}`, 0.3, at(u))),
       tap: () => (put(`m_${g}_in`, 0.34, at(0.4), g === 'ak' ? 0.94 : 1.06), cloth(0.14, at(0.44), 1.4)),
-      twist: () => [0.32, 0.4, 0.56, 0.64].forEach((u, i) => this.noise(0.06, 0.09, 2600 + i * 260, { type: 'bandpass', q: 5, rise: 0.012, when: at(u) })),
       cover: () => put('m_ak_in', 0.4, at(0.42), 0.78),
       drum: () => (put('m_ppq_drop', 0.24, at(0.2), 1.25), put('m_ak_rel', 0.34, at(0.71), 1.3)),
       break: () => (put('m_m12_open', 0.26, at(0.14), 0.86), put('m_m12_close', 0.38, at(0.68), 0.84)),

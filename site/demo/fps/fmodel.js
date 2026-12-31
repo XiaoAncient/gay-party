@@ -306,13 +306,6 @@ function checkPose(g, act, b, far = 1, optic = false) {
       turn: look * 0.25, tilt: look, bump: key([[0.4, 0], [0.47, 1], [0.7, 0]], b),
     };
   }
-  if (act === 'twist') {
-    const z = Math.min(g.tip[2] - 0.055, 0.4);
-    const spin = key([[0.28, 0.35], [0.44, -0.75], [0.54, 0.35], [0.7, -0.75], [0.84, 0]], b);
-    const free = Math.max(key([[0.44, 0], [0.49, 1], [0.54, 0]], b), 0);
-    const near = key([[0.04, 0], [0.26, 1], [0.76, 1], [0.98, 0]], b);
-    return { fore: g.fore.map((n, i) => n + ([-0.004, g.tip[1] - 0.004, z][i] - n) * near), hold: 'fore', on: near, spin: spin * near, free, pull: near * (g.stock ? 0.1 : 0.17), yaw: -look * (g.stock ? 0.3 : 0.62), turn: look * 0.2 - spin * 0.08, tilt: look * 0.6, bump: 0.3 * Math.max(0, -spin) * near };
-  }
   if (act === 'cover') {
     const top = g.rail + 0.012;
     const z = optic ? 0.155 : 0.07;
@@ -420,7 +413,6 @@ export function drawViewGun(out, id, v, tint = 1) {
   let arrow = v.loaded === false ? null : 'on';
   let seat = null;
   let peek = 0;
-  let spin = 0;
   let tuck = 0;
   let yaw = 0;
   let press = null;
@@ -516,11 +508,9 @@ export function drawViewGun(out, id, v, tint = 1) {
       if (plus && q.hold) second = [q.hold, q.on * w];
       turns = q.turns ?? turns;
       if (q.lid) lid = q.lid * w;
-      spin = (q.spin ?? 0) * w;
       tuck += (q.pull ?? 0) * w;
       yaw += (q.yaw ?? 0) * w;
       if (!plus && q.hold && hold[0] === rest && !(hold[2] > 0)) hold = [rest, q.hold, q.on * w];
-      if (q.free) hold = [q.hold, 'open', q.free * 0.45 * w];
       turn += q.turn * w;
       tilt = plus ? tilt + q.tilt * w * (1 - Math.min(1, tilt)) : Math.max(tilt, q.tilt * w);
       if (q.open) open = peek = Math.max(open, q.open * w);
@@ -628,7 +618,7 @@ export function drawViewGun(out, id, v, tint = 1) {
     let L = between(...hold);
     if (loosen > 0) L = mixHold(L, between(rest, rest, 0), loosen);
     if (second) L = mixHold(L, between(second[0], second[0], 0), second[1]);
-    let HL = box ? handFrame(box, fore, L) : spin ? handFrame(joint(M, ...fore, 0, 0, spin), [0, 0, 0], L) : handFrame(M, fore, L);
+    let HL = box ? handFrame(box, fore, L) : handFrame(M, fore, L);
     if (home) HL = mixFrame(handFrame(M, home, L), HL, v.raise.w);
     if (act?.off) {
       const P = between('open', 'open', 0);

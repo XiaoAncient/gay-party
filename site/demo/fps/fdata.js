@@ -195,7 +195,7 @@ export const PRESS = { each: { '9mm': 0.6, 45: 0.62, 556: 0.68, 762: 0.72, 308: 
 export const DRAW = {
   away: 0.17,
   time: { pistol: 0.45, smg: 0.58, rifle: 0.64, lmg: 0.78, shotgun: 0.64, sniper: 0.72, bow: 0.64, launcher: 0.68, melee: 0.42 },
-  act: { press: 0.62, press2: 0.8, bolt: 0.62, bolt2: 0.86, slap: 0.72, pump: 0.6, turn: 0.72, tap: 0.56, twist: 0.8, cover: 0.68, drum: 0.84, break: 0.84, string: 0.72 },
+  act: { press: 0.62, press2: 0.8, bolt: 0.62, bolt2: 0.86, slap: 0.72, pump: 0.6, turn: 0.72, tap: 0.56, cover: 0.68, drum: 0.84, break: 0.84, string: 0.72 },
   melee: { melee_knife: [0.62, 2.3], melee_machete: [0.95, 3.2], melee_axe: [0.95, 3.8], melee_wrench: [1.3, 4.4], melee_ritual: [1.75, 5.6],
     melee_butterfly: [1.8, 6.4], melee_karambit: [1.5, 5.4], melee_m9: [1.6, 5.4], melee_skeleton: [1.5, 5.6], melee_flip: [1.5, 5.4], melee_kukri: [1.6, 5.6], melee_bowie: [1.6, 5.6], melee_shadow: [1.5, 5.2],
     melee_butter: [0.8, 2.8], melee_cutter: [0.9, 3], melee_fruit: [0.75, 2.6] },
@@ -208,9 +208,9 @@ export const DRAW = {
   drop: 0.12,
   hand: { pistol: [0.3, 0.72], other: [-1, 0] },
   guns: {
-    pistol_service: ['hip', 'press'], pistol_old: ['hip', 'press2'], pistol_45: ['chest', 'press'], pistol_auto: ['hip', 'tap'], pistol_silenced: ['chest', 'twist'], pistol_revolver: ['hip', 'drum'],
-    smg_compact: ['under', 'slap'], smg_worn: ['under', 'bolt2'], smg_45: ['sling', 'tap'], smg_silenced: ['sling', 'slap'], smg_rapid: ['port', 'slap'], smg_sup556: ['sling', 'twist'],
-    rifle_ar: ['back', 'bolt'], rifle_556: ['sling', 'bolt'], rifle_mil: ['port', 'tap'], rifle_battle: ['back', 'slap'], rifle_silenced: ['back', 'twist'], rifle_carbine: ['port', 'bolt2'], rifle_marksman: ['port', 'bolt'], rifle_dmr: ['back', 'tap'],
+    pistol_service: ['hip', 'press'], pistol_old: ['hip', 'press2'], pistol_45: ['chest', 'press'], pistol_auto: ['hip', 'tap'], pistol_silenced: ['chest', 'tap'], pistol_revolver: ['hip', 'drum'],
+    smg_compact: ['under', 'slap'], smg_worn: ['under', 'bolt2'], smg_45: ['sling', 'tap'], smg_silenced: ['sling', 'slap'], smg_rapid: ['port', 'slap'], smg_sup556: ['under', 'tap'],
+    rifle_ar: ['back', 'bolt'], rifle_556: ['sling', 'bolt'], rifle_mil: ['port', 'tap'], rifle_battle: ['back', 'slap'], rifle_silenced: ['back', 'bolt2'], rifle_carbine: ['port', 'bolt2'], rifle_marksman: ['port', 'bolt'], rifle_dmr: ['back', 'tap'],
     lmg_556: ['haul', 'cover'],
     shotgun_pump: ['back', 'pump'], shotgun_police: ['port', 'pump'], shotgun_short: ['under', 'pump'], shotgun_auto: ['under', 'bolt'], shotgun_foreman: ['haul', 'tap'], shotgun_drum: ['haul', 'bolt'], shotgun_double: ['sling', 'break'],
     sniper_bolt: ['back', 'turn'], sniper_mist: ['port', 'turn'], sniper_single: ['back', 'break'], sniper_heavy: ['haul', 'turn'], sniper_amr: ['haul', 'bolt2'],
