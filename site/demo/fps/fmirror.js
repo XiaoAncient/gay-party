@@ -6,7 +6,8 @@ import { CROUCH, DOWNED, currentMelee } from '../../src/sim/combat.js';
 import { PLAYER } from '../../src/config.js';
 import { lineText } from '../../src/data/voices.js';
 import { DT, NET } from './fdata.js';
-import { collect, dress, dressPlayer, dressUp, ease, tuck, eyeOf, flinch, gunOf, personal, readyOf, recoil, shove, stepBody, stepHands, tally, walking } from './fsim.js';
+import { between, liftAt } from './fstack.js';
+import { collect, dress, dressPlayer, dressUp, ease, tuck, eyeOf, flinch, gunOf, personal, readyOf, recoil, shove, stepBody, stepHands, tally, walking, throughStairs } from './fsim.js';
 import { rayBody, rayWorld } from './fray.js';
 import { cleanAttachments } from '../../src/data/attachments.js';
 import { cleanBody, cleanEvent, cleanSelf, packCmd } from './fproto.js';
@@ -64,7 +65,7 @@ export class Mirror {
     }
     this.clock += (msg.k - this.clock) * (Math.abs(msg.k - this.clock) > 20 ? 1 : 0.1);
     const keep = { throwables: w.throwables, smokes: w.smokes, lasers: w.lasers, fires: w.fires };
-    const was = { x: p.x, y: p.y, px: p.px, py: p.py, eye: p.eye, peye: p.peye, hop: p.hop, phop: p.phop, leanOff: p.leanOff, pleanOff: p.pleanOff, fireCd: p.fireCd, bloom: p.bloom, held: heldUid(p), dead: p.dead, swing: p.swing };
+    const was = { x: p.x, y: p.y, px: p.px, py: p.py, lift: p.lift ?? 0, plift: p.plift ?? 0, eye: p.eye, peye: p.peye, hop: p.hop, phop: p.phop, leanOff: p.leanOff, pleanOff: p.pleanOff, fireCd: p.fireCd, bloom: p.bloom, held: heldUid(p), dead: p.dead, swing: p.swing };
     const { t, k, tm, me, rd, ga, pa, pu, pp, rc, mp, team, mates, wv } = msg;
     applySnapshot(w, { t, k, tm, me, rd, ga, pa, pu, pp, rc, mp, team, mates, wv });
     Object.assign(w, keep);
@@ -116,8 +117,12 @@ export class Mirror {
     p.reloadT = Math.max(0, p.reloadT - this.sent.length * DT);
     const { out } = w;
     w.out = [];
+    if (w.wells) p.lift = liftAt(w, p.x, p.y);
     for (const s of this.sent) stepBody(w, p, s.c, walkSelf);
     w.out = out;
+    const k = between(w, was, p);
+    if (k) Object.assign(was, { x: was.x + k.x, y: was.y + k.y, px: was.px + k.x, py: was.py + k.y, plift: was.plift - k.z });
+    p.plift = was.plift;
     const dx = was.x - p.x;
     const dy = was.y - p.y;
     p.px = was.px - dx;
@@ -141,6 +146,7 @@ export class Mirror {
     const p = w.player;
     p.px = p.x;
     p.py = p.y;
+    p.plift = p.lift ?? 0;
     ease(w.slip, NET.smooth);
     if (p.dead || p.result) stepBody(w, p, cmd, walkSelf);
     else if (this.ready) this.act(cmd);
@@ -258,14 +264,25 @@ export class Mirror {
       const a = this.now?.at.get(e.id);
       if (a) {
         const b = next?.at.get(e.id) ?? a;
-        const go = Math.hypot(b.x - a.x, b.y - a.y) < 6 ? f : 0;
-        e.x = a.x + (b.x - a.x) * go;
-        e.y = a.y + (b.y - a.y) * go;
+        const k = between(w, a, b);
+        const [dx, dy] = [b.x - a.x - (k?.x ?? 0), b.y - a.y - (k?.y ?? 0)];
+        const go = Math.hypot(dx, dy) < 6 ? f : 0;
+        e.x = a.x + dx * go;
+        e.y = a.y + dy * go;
         e.angle = a.a + wrap(b.a - a.a) * go;
+      }
+      let lift = e.lift ?? 0;
+      const k = e.wx === undefined ? null : between(w, { x: e.wx, y: e.wy }, e);
+      if (k) {
+        e.wx += k.x;
+        e.wy += k.y;
+        lift -= k.z;
       }
       const jump = e.wx === undefined || Math.hypot(e.x - e.wx, e.y - e.wy) > 4;
       e.px = jump ? e.x : e.wx;
       e.py = jump ? e.y : e.wy;
+      if (w.wells) e.lift = liftAt(w, e.x, e.y, jump ? 0 : lift);
+      e.plift = jump ? e.lift ?? 0 : lift;
       e.pangle = jump ? e.angle : e.wa;
       this.follow(e, jump);
     }
@@ -321,7 +338,9 @@ export class Mirror {
       b.py = b.y;
       b.pz = b.z;
       const len = Math.min(b.speed * DT, b.left);
-      let t = rayWorld(w, b, b.d, len, 'bullet')?.t ?? len;
+      const wall = rayWorld(w, b, b.d, len, 'bullet');
+      const far = wall?.t ?? len;
+      let t = far;
       for (const e of folk) {
         if (e.dead || e.id === b.by || Math.abs(e.x - b.x) > len + 2 || Math.abs(e.y - b.y) > len + 2) continue;
         t = rayBody(e, b, b.d, t)?.t ?? t;
@@ -331,6 +350,10 @@ export class Mirror {
       b.z += b.d.z * t;
       b.gone += t;
       b.left -= t;
+      if (wall?.gate && t === far) {
+        throughStairs(b, wall.gate);
+        return b.left > 0.01;
+      }
       return t >= len && b.left > 0.01;
     });
     if (w.flying.length > 400) w.flying.splice(0, w.flying.length - 400);

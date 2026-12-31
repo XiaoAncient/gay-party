@@ -6,9 +6,11 @@ import { furnish, homeBlock } from './fhome.js';
 import { ROOF_TOP } from './fray.js';
 import { Geo, WHITE, ring } from './fshape.js';
 import { PROP } from './fplants.js';
+import { zoneOf } from '../../src/sim/zones.js';
+import { wellAt } from './fstack.js';
 import { alongX, doorFrame, isDoor } from './fdoor.js';
 import { LOOKS, belt, isBelt, machine, rockTop, table } from './fmine.js';
-import { MAIN_W, PARAPET, ROOMS, SHOPS, breaker, ceilAt, ceiling, container, curbs, entrance, floorTint, furnish1, grate, inPipe, lanes, manhole, onRoof, pipes, shellBlock, skyline, stairs, topTint, tracks, zoneDark } from './fcity.js';
+import { MAIN_W, PARAPET, ROOMS, SHOPS, breaker, ceilAt, ceiling, container, curbs, entrance, floorTint, furnish1, grate, inPipe, lanes, manhole, inHut, onRoof, pipes, blindWindow, shellAt, shellBlock, skyline, stairs, topTint, tracks, zoneDark } from './fcity.js';
 import { VAN, bagsTurned, crateLook, fenceLinks, rockLook, treeLook, wreckAt } from './fsolid.js';
 export const CHUNK = 16;
 export const BORDER = 6;
@@ -120,7 +122,7 @@ export function houseStyles(w) {
   for (const z of w.zoneGrid ? w.zones : []) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) style[y * map.w + x] = ROOMS[z.building];
   return style;
 }
-const STYLE = {
+export const STYLE = {
   0: ['stone', 'stone', null], 2: ['woodwall', 'woodwall', 'stone'], 3: ['plaster', 'inner', 'stone'], 4: ['stone', 'inner', null], 5: ['concrete', 'inner', null],
   6: ['rock', 'rock', null], 7: ['roof', 'plank', null, [[1.15, 0.62, 0.42], WHITE]], 8: ['roof', 'concrete', 'concrete', [[0.8, 0.95, 0.95], [0.85, 0.85, 0.82]]], 9: ['concrete', 'concrete', null],
   10: ['stone', 'inner', 'concrete', [[1.15, 0.74, 0.6], WHITE]], 11: ['plaster', 'inner', 'concrete', [[1.05, 1.05, 1], WHITE], [0.3, 0.95, 0.5]], 12: ['plaster', 'inner', 'stone', [[1.05, 0.88, 0.66], WHITE], [1.35, 0.4, 0.24]],
@@ -141,6 +143,7 @@ export function buildChunk(w, cx, cy, layer = 0) {
   w.style ??= houseStyles(w);
   const g = new Geo(4096);
   const ground = new Geo(2048);
+  const [inner, panes] = w.wells && !layer ? [new Geo(512), new Geo(64)] : [null, null];
   const props = [];
   const put = (name, x, y, { yaw = 0, s = 1, h = s, tint = 1, sky = 1, z = 0 } = {}) => props.push([PROP[name], x, z, y, yaw, s, h, tint, sky]);
   const doors = [];
@@ -194,8 +197,9 @@ export function buildChunk(w, cx, cy, layer = 0) {
         roomCell(g, ground, w, x, y, id, f, indoor, flat, put, inside);
         continue;
       }
-      if (id === B.ROOF) {
-        shellBlock(g, map, x, y);
+      if (city && shellAt(map, x, y)) {
+        roomCell(inner, ground, w, x, y, id, f, indoor, flat, put, inside);
+        shellBlock(g, w, x, y, panes);
         continue;
       }
       if (city) lanes(g, map, x, y);
@@ -217,10 +221,11 @@ export function buildChunk(w, cx, cy, layer = 0) {
   }
   if (city && !layer) skyline(g, cx, cy, CHUNK);
   if (w.home) furnish(g, w, (x, y) => Math.floor(x / CHUNK) === cx && Math.floor(y / CHUNK) === cy);
-  return { solid: g, ground, props, doors };
+  return { solid: g, ground, props, doors, inner, panes };
 }
 function roomCell(g, ground, w, x, y, id, f, indoor, flat, put, inside) {
   const { map } = w;
+  if (wellAt(w, x, y)) return id === B.WALL ? blockMesh(g, put, w, x, y, id, inside) : null;
   const style = w.style[y * map.w + x];
   const lit = indoor ? w.light[y * map.w + x] : 1;
   const open = onRoof(map, x, y);
@@ -359,6 +364,7 @@ function roofTile(g, w, x, y, ceiling) {
   }
   ceiling?.();
 }
+const inBox = (b, x, y) => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
 function blockMesh(g, put, w, x, y, id, inside) {
   const { map } = w;
   const at = (dx, dy) => (oob(map, x + dx, y + dy) ? B.NONE : map.getBlock(x + dx, y + dy));
@@ -368,6 +374,8 @@ function blockMesh(g, put, w, x, y, id, inside) {
   const lit = room ? w.light[y * map.w + x] : 1;
   const SIDES = [[0, -1, 'z-'], [0, 1, 'z+'], [-1, 0, 'x-'], [1, 0, 'x+']];
   const layer = x >= MAIN_W && w.zoneGrid;
+  const tower = Boolean(w.wells);
+  const shell = tower && !layer ? shellAt(map, x, y) : null;
   const top = ceilAt(map, x, y);
   const wall = (z0, z1, mats = st) => {
     for (const [dx, dy, c] of SIDES) {
@@ -375,6 +383,7 @@ function blockMesh(g, put, w, x, y, id, inside) {
       if (covers(n, z0, Math.min(z1, WALL_H))) continue;
       const X = x + dx;
       const Y = y + dy;
+      if (tower && (wellAt(w, X, Y) || (shell && !inBox(shell, X, Y)))) continue;
       const inn = inside(X, Y) || isStructure(n);
       const L = inn ? (inside(X, Y) ? w.light[Y * map.w + X] : 0.6) : 0.92;
       const all = 'x-x+y-y+z-z+';
@@ -419,10 +428,11 @@ function blockMesh(g, put, w, x, y, id, inside) {
         g.box(x - 0.05, PARAPET - 0.1, y - 0.05, x + 1.05, PARAPET, y + 1.05, 0);
         return;
       }
-      return wall(0, top);
+      wall(0, top, inHut(map, x, y) ? ['concrete', 'inner', null] : st);
+      if (layer && tower) for (const [dx, dy] of SIDES) if (inside(x + dx, y + dy) && !wellAt(w, x + dx, y + dy)) blindWindow(g, w.zones[zoneOf(w, x, y) - 1], x, y, dx, dy);
+      return;
     case B.ENTRANCE:
       if (layer) wall(0, top);
-      else shellBlock(g, map, x, y);
       return entrance(g, map, x, y, Boolean(layer), layer ? lit : 0.9);
     case B.STAIRS: return stairs(g, w, x, y, lit);
     case B.MANHOLE:

@@ -1,7 +1,7 @@
 import { F, B } from '../../src/sim/tiles.js';
 import { ENEMIES } from '../../src/data/enemies.js';
 import { Minimap } from '../../src/render/minimap.js';
-import { outsidePos } from '../../src/sim/zones.js';
+import { streetPos } from './fstack.js';
 import { MAIN_W } from './fcity.js';
 const TREES = [58, 74, 46];
 const FLOOR = {
@@ -53,7 +53,7 @@ const NAMES = {
 const MINOR = new Set(['roadblock', 'house', 'cabin', 'shed']);
 export function drawMap(canvas, world) {
   const map = world.zoneGrid ? { ...world.map, w: MAIN_W, block: null } : world.map;
-  const out = (e) => (world.zoneGrid ? outsidePos(world, e.x, e.y) : e);
+  const out = (e) => (world.zoneGrid ? streetPos(world, e.x, e.y) : e);
   const S = 4;
   canvas.width = map.w * S;
   canvas.height = map.h * S;

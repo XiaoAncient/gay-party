@@ -7,6 +7,7 @@ import { Medic } from './fmed.js';
 import { DOORS, DT, HOME, MOUSE, MOVES, NIGHT, PING_UI, PLACES, TUNE, TUNE_INFO, QUALITY, SCHOOL, SPAWN_FIGHT, TEST, TOSS } from './fdata.js';
 import { createWorld, createSafe, createSchool, createTest, easy, facingThing, respawn, schoolRetry, step, emptyCmd, dirOf, eyeOf, gunOf, lampOf, PITCH_MAX } from './fsim.js';
 import { rayBody, rayWorld } from './fray.js';
+import { seenFrom } from './fstack.js';
 import { View, zoomFov } from './fdraw.js';
 import { loadAll } from './fassets.js';
 import { Sfx } from './faudio.js';
@@ -1148,9 +1149,10 @@ function frame(now) {
     down: fell.pose, dip: fell.dip, side: p.helper ? Math.atan2(p.helper.y - p.y, p.helper.x - p.x) - yaw : 0,
   });
   const eye = view.at;
-  marks.show(seat ?? p, eye, mark, on ? dt : 0);
-  numbers.show(eye, on ? dt : 0);
-  online?.pals.show(w.net && online.c && (playing || !ended) ? w : null, { at: eye, alpha, rtt: online.c?.rtt, spect });
+  const from = (o) => seenFrom(w, o, seat ?? p);
+  marks.show(seat ?? p, eye, mark, on ? dt : 0, from);
+  numbers.show(eye, on ? dt : 0, from);
+  online?.pals.show(w.net && online.c && (playing || !ended) ? w : null, { at: eye, alpha, rtt: online.c?.rtt, spect, seat });
   hud.pings = marks.list;
   guided.guide = tune.guide > 0;
   guide.update(playing ? dt : 0, {

@@ -3,6 +3,7 @@ import { WALL_H, BODY, SHAPES } from './fdata.js';
 import { partsAt } from './fsolid.js';
 import { isHall, rockCells } from './fmine.js';
 import { ceilAt } from './fcity.js';
+import { HALF, STEP_T, between, hop, wellTop } from './fstack.js';
 import { B, F, isStructure } from '../../src/sim/tiles.js';
 const ROOF_T = 0.2;
 export const ROOF_TOP = WALL_H + ROOF_T;
@@ -89,7 +90,9 @@ export function rayWorld(w, o, d, max, mode, skipBush = false) {
   const { map, roof } = w;
   let best = max;
   let hit = null;
-  if (d.z < -1e-9) {
+  const deep = w.wells;
+  let was = deep ? wellIn(w, Math.floor(o.x), Math.floor(o.y)) : null;
+  if (d.z < -1e-9 && !deep) {
     const t = -o.z / d.z;
     if (t < best) {
       best = t;
@@ -115,6 +118,12 @@ export function rayWorld(w, o, d, max, mode, skipBush = false) {
     const parts = id === B.NONE ? null : partsAt(w, tx, ty, id);
     let t = -1;
     let what = id;
+    if (deep) {
+      const W = wellIn(w, tx, ty);
+      const stop = shaft(w, W, was, o, d, a, b, id, tx);
+      if (stop) return stop.gate ? pass(w, o, d, max, mode, stop) : { ...stop, tx, ty };
+      was = id === B.WALL ? null : W;
+    }
     if (parts && !(skipBush && id === B.BUSH && tx === sx && ty === sy)) {
       for (const e of parts) {
         if (!e[mode]) continue;
@@ -127,7 +136,7 @@ export function rayWorld(w, o, d, max, mode, skipBush = false) {
         if (u >= 0 && (t < 0 || u < t)) t = u;
       }
     }
-    if (roof[i]) {
+    if (roof[i] && !was) {
       const top = ceilAt(map, tx, ty);
       const u = band(o.z, d.z, a, b, top, top + ROOF_T);
       if (u >= 0 && (t < 0 || u < t)) {
@@ -148,6 +157,44 @@ export function rayWorld(w, o, d, max, mode, skipBush = false) {
   }
   return hit;
 }
+const wellIn = (w, tx, ty) => w.wells[w.wellGrid[ty * w.map.w + tx] - 1] ?? null;
+function shaft(w, W, was, o, d, a, b, id, tx) {
+  const za = o.z + d.z * a;
+  if (!W || id === B.WALL) {
+    if (was && (id === B.WALL || za > wellTop(was) || za < -0.02)) return { t: a, b: B.WALL };
+    if (d.z >= -1e-9) return null;
+    const t = -o.z / d.z;
+    return t <= b ? { t: Math.max(a, t), b: -1 } : null;
+  }
+  const mid = W.x + HALF;
+  const cut = id === B.STAIRS && Math.abs(d.x) > 1e-12 ? (mid - o.x) / d.x : Infinity;
+  const end = cut > a + 1e-9 && cut < b ? cut : b;
+  const m = (a + end) / 2;
+  const side = o.x + d.x * m < mid ? 1 : -1;
+  const s = (t) => Math.max(0, Math.min(W.run, (o.y + d.y * t - W.edge) * W.dir));
+  const floor = (t) => ((side * W.floor) / 2) * (s(t) / W.run);
+  const open = side > 0 ? W.f + 2 < W.stack.at.length : W.up;
+  const roof = (t) => (open ? floor(t) + W.floor - STEP_T : (side > 0 ? W.floor : 0) + wellTop(W));
+  let best = null;
+  for (const f of [floor, roof]) {
+    const p = o.z + d.z * a - f(a);
+    const q = o.z + d.z * end - f(end);
+    const up = f === floor ? 1 : -1;
+    if (q * up >= 0) continue;
+    const t = p * up <= 0 ? a : a + ((end - a) * p) / (p - q);
+    if (!best || t < best.t) best = { t, b: f === floor ? -1 : B.WALL };
+  }
+  if (best || end === b) return best;
+  const T = W.stack.wells[W.f + side];
+  return T ? { t: end, gate: hop(W, T) } : { t: end, b: B.WALL };
+}
+function pass(w, o, d, max, mode, { t, gate }) {
+  if (mode === 'bullet') return { t, tx: 0, ty: 0, b: 0, gate };
+  const u = t + 1e-4;
+  const next = { x: o.x + d.x * u + gate.x, y: o.y + d.y * u + gate.y, z: o.z + d.z * u - gate.z };
+  const h = max > u ? rayWorld(w, next, d, max - u, mode) : null;
+  return h && { ...h, t: h.t + u };
+}
 const BIG = {};
 for (const [k, S] of Object.entries(SHAPES)) BIG[k] = S.four ? { eye: S.eye, top: S.z + S.r, head: S.head[1] } : Object.fromEntries(Object.entries(BODY.stand).map(([n, v]) => [n, v * S.scale]));
 export const poseOf = (e) => (e.beast && BIG[e.type]) || (e.prone ? BODY.prone : e.crouching ? BODY.crouch : BODY.stand);
@@ -156,14 +203,14 @@ export function headOf(e) {
     const [f0, z] = SHAPES[e.type].head;
     const f = f0 - (e.back ?? 0);
     const T = SHAPES[e.type].tuck;
-    return { x: e.x + Math.cos(e.yaw) * f, y: e.y + Math.sin(e.yaw) * f, z: T ? z + ((e.back ?? 0) / T[1]) * T[2] : z };
+    return { x: e.x + Math.cos(e.yaw) * f, y: e.y + Math.sin(e.yaw) * f, z: (T ? z + ((e.back ?? 0) / T[1]) * T[2] : z) + (e.lift ?? 0) };
   }
   if (e.hunch) {
     const f = e.hunch[0] - (e.back ?? 0);
-    return { x: e.x + Math.cos(e.yaw) * f, y: e.y + Math.sin(e.yaw) * f, z: e.hunch[1] };
+    return { x: e.x + Math.cos(e.yaw) * f, y: e.y + Math.sin(e.yaw) * f, z: e.hunch[1] + (e.lift ?? 0) };
   }
   const k = e.leanOff ?? 0;
-  return { x: e.x - Math.sin(e.yaw) * k, y: e.y + Math.cos(e.yaw) * k, z: poseOf(e).head - (e.leanDrop ?? 0) + (e.hop ?? 0) };
+  return { x: e.x - Math.sin(e.yaw) * k, y: e.y + Math.cos(e.yaw) * k, z: poseOf(e).head - (e.leanDrop ?? 0) + (e.hop ?? 0) + (e.lift ?? 0) };
 }
 function sphere(o, d, max, x, y, z, r) {
   const lx = o.x - x;
@@ -189,15 +236,15 @@ export function rayBody(e, o, d, max) {
   if (S?.four) {
     for (const q of [-S.half, 0, S.half]) {
       const k = q - (e.back ?? 0);
-      near(sphere(o, d, max, e.x + Math.cos(e.yaw) * k, e.y + Math.sin(e.yaw) * k, S.z, S.r));
+      near(sphere(o, d, max, e.x + Math.cos(e.yaw) * k, e.y + Math.sin(e.yaw) * k, S.z + (e.lift ?? 0), S.r));
     }
     return out;
   }
   if (e.prone) {
-    for (const k of BODY.lying) near(sphere(o, d, max, e.x - Math.cos(e.yaw) * k, e.y - Math.sin(e.yaw) * k, BODY.lyingZ, BODY.lyingR));
+    for (const k of BODY.lying) near(sphere(o, d, max, e.x - Math.cos(e.yaw) * k, e.y - Math.sin(e.yaw) * k, BODY.lyingZ + (e.lift ?? 0), BODY.lyingR));
     return out;
   }
-  const z = e.hop ?? 0;
+  const z = (e.hop ?? 0) + (e.lift ?? 0);
   const top = e.hunch ? h.z - (H.head - H.top) : H.top;
   const mid = z + top * 0.6;
   const [cx, cy] = e.back ? [e.x - Math.cos(e.yaw) * e.back, e.y - Math.sin(e.yaw) * e.back] : [e.x, e.y];
@@ -208,9 +255,10 @@ export function rayBody(e, o, d, max) {
   return out;
 }
 export function canSee(w, a, b, skipBush = true) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const dz = b.z - a.z;
+  const k = between(w, a, b);
+  const dx = b.x - a.x - (k?.x ?? 0);
+  const dy = b.y - a.y - (k?.y ?? 0);
+  const dz = b.z - a.z + (k?.z ?? 0);
   const l = Math.hypot(dx, dy, dz);
   if (l < 1e-6) return true;
   return !rayWorld(w, a, { x: dx / l, y: dy / l, z: dz / l }, l, 'sight', skipBush);

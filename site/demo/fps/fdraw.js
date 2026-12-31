@@ -1,5 +1,7 @@
 
-import { BORDER, CHUNK, PROP_SIZE, buildChunk, groundMap, lightField } from './fgeo.js';
+import { buildWell } from './fwell.js';
+import { floorOf, hop, liftAt, nearWell } from './fstack.js';
+import { BORDER, CHUNK, PROP_SIZE, STYLE, buildChunk, groundMap, lightField } from './fgeo.js';
 import { basis, Geo, GUNTEX, LEAVES, MATS, STRIDE } from './fshape.js';
 import { LOOK, SHADERS } from './fshader.js';
 import { PROP, PROPS, buildProps } from './fplants.js';
@@ -23,11 +25,13 @@ import { extractDefs, extractStatus } from '../../src/sim/raid.js';
 import { B } from '../../src/sim/tiles.js';
 import { smokeRadius } from '../../src/sim/throwables.js';
 import { WEAPONS } from '../../src/data/items.js';
-import { DRAW, FLASH, GORE, GUNPLAY, HOME, MOVES, NIGHT, QUALITY, SCHOOL, TEST } from './fdata.js';
+import { CLIMB, DRAW, FLASH, GORE, GUNPLAY, HOME, MOVES, NIGHT, QUALITY, SCHOOL, TEST } from './fdata.js';
 import { dummyGeo } from './fhome.js';
-import { MAIN_W, boatGeo, heliGeo, rotorGeo, ropeGeo, towerTop, visitors } from './fcity.js';
+import { MAIN_W, ROOMS, boatGeo, heliGeo, rotorGeo, ropeGeo, towerTop, visitors } from './fcity.js';
 import { zoneOf } from '../../src/sim/zones.js';
 const NEAR = 0.05;
+const STAY = [0, 0, 0];
+const shifted = (off) => (off === STAY ? null : (M) => ({ ...M, o: M.o.map((v, i) => v + off[i]) }));
 const NOCLIP = new Float32Array([-1e5, -1e5, 1e5, 1e5]);
 const GUN_DEPTH = 0.02;
 const FXN = 10;
@@ -277,6 +281,10 @@ export class View {
     if (this.floor) this.gl.deleteTexture(this.floor);
     this.chunks = new Map();
     this.swings = new Swings();
+    for (const m of this.wells?.values() ?? []) this.drop(m);
+    this.wells = new Map();
+    this.links = [];
+    this.soon = [];
     this.w = w;
     w.light = lightField(w);
     this.floor = this.flatTex(groundMap(w.map), w.map.w, w.map.h, false);
@@ -296,6 +304,22 @@ export class View {
   dropChunk(c) {
     this.drop(c.solid);
     this.drop(c.ground);
+    for (const m of [c.inner, c.panes]) if (m) this.drop(m);
+  }
+  wellOf(s) {
+    let m = this.wells.get(s);
+    if (!m) this.wells.set(s, (m = this.mesh(buildWell(s, STYLE[ROOMS[s.name]], s.at.at(-1).label.endsWith('屋頂') ? 'R' : null), 'mats')));
+    return m;
+  }
+  linksOf(x, y, far) {
+    const W = this.w.wells ? nearWell(this.w, x, y, far) : null;
+    if (!W) return [];
+    return [1, -1].filter((k) => W.stack.at[W.f + k]).map((k) => {
+      const T = W.stack.wells[W.f + k];
+      const h = hop(W, T);
+      const q = W.stack.at[W.f + k];
+      return { zone: q.zone, layer: q.zone ? 1 : 0, rect: { x: q.x, y: q.y, w: W.stack.w, h: W.stack.h }, off: [-h.x, h.z, -h.y] };
+    });
   }
   prepare(x, y, far, ms) {
     const { w } = this;
@@ -317,8 +341,10 @@ export class View {
     const nx = Math.ceil(w.map.w / CHUNK) + BORDER;
     const ny = Math.ceil(w.map.h / CHUNK) + BORDER;
     const zone = zoneOf(w, x, y);
-    if (zone !== this.zone) ms = Math.max(ms, 300);
+    if (zone !== this.zone && !this.soon.some((l) => l.zone === zone)) ms = Math.max(ms, 300);
     this.zone = zone;
+    this.links = this.linksOf(x, y, CLIMB.near);
+    this.soon = this.linksOf(x, y, CLIMB.soon);
     const z = zone ? w.zones[zone - 1] : null;
     const add = (px, py, layer, near) => {
       for (let cy = -BORDER; cy < ny; cy++) for (let cx = -BORDER; cx < nx; cx++) {
@@ -333,6 +359,7 @@ export class View {
       if (below) add(x - below[0], y - below[2], 0, () => true);
     }
     todo.sort((a, b) => b[3] - a[3] || a[0] - b[0]);
+    if (!todo.length) for (const { rect: r, off, layer } of this.soon) add(x - off[0], y - off[2], layer, (a, b) => a < r.x + r.w && a + CHUNK > r.x && b < r.y + r.h && b + CHUNK > r.y);
     for (const [, cx, cy, layer] of todo) {
       this.make(key(cx, cy, layer), cx, cy, layer);
       if (performance.now() - t0 > ms) break;
@@ -344,14 +371,21 @@ export class View {
     const s = map.sites.city.shells.find((b) => b.name === z.building);
     return [z.x - s.x, -towerTop(s.name), z.y - s.y];
   }
-  here(e) {
-    return !this.w.zoneGrid || zoneOf(this.w, e.x, e.y) === this.zone;
+  place(x, y) {
+    if (!this.w.zoneGrid) return STAY;
+    const z = zoneOf(this.w, x, y);
+    if (z === this.zone) return STAY;
+    return this.links.find((l) => l.zone === z && x >= l.rect.x && y >= l.rect.y && x < l.rect.x + l.rect.w && y < l.rect.y + l.rect.h)?.off ?? null;
+  }
+  floorPlace(x, y) {
+    const off = this.place(x, y);
+    return off && [x + off[0], off[1] + (this.w.wells ? liftAt(this.w, x, y) : 0), y + off[2]];
   }
   make(k, cx, cy, layer = 0) {
     const c = buildChunk(this.w, cx, cy, layer);
     const groups = [];
     for (const p of c.props) (groups[p[0]] ??= []).push(...p.slice(1));
-    this.chunks.set(k, { cx, cy, layer, solid: this.mesh(c.solid, 'mats'), ground: this.mesh(c.ground, 'mats'), props: groups.map((g) => g && new Float32Array(g)), doors: c.doors.map(([x, y]) => this.doorOf(x, y)) });
+    this.chunks.set(k, { cx, cy, layer, solid: this.mesh(c.solid, 'mats'), ground: this.mesh(c.ground, 'mats'), inner: c.inner?.n ? this.mesh(c.inner, 'mats') : null, panes: c.inner?.n ? this.mesh(c.panes, 'mats') : null, props: groups.map((g) => g && new Float32Array(g)), doors: c.doors.map(([x, y]) => this.doorOf(x, y)) });
   }
   doorOf(x, y) {
     const { w } = this;
@@ -384,7 +418,7 @@ export class View {
         this.sup = e.sup;
         this.fired = true;
       }
-      else (this.flashes ??= []).push({ id: e.id, sup: e.sup, t: NIGHT.flash, at: Number.isFinite(e.x) ? [e.x, 1.4, e.y] : null });
+      else (this.flashes ??= []).push({ id: e.id, sup: e.sup, t: NIGHT.flash, at: Number.isFinite(e.x) && this.place(e.x, e.y) === STAY ? [e.x, 1.4, e.y] : null });
     }
     if (e.type === 'stun') puff(9, [0.42, 0.38, 0.32], 0.2, 0.8, 0.5, 0.9);
     if (e.type === 'barrierBreak') {
@@ -537,10 +571,13 @@ export class View {
     if (!this.gore) return;
     for (const s of this.stains) {
       s.t += v.dt;
-      const d = Math.hypot(s.c[0] - eye[0], s.c[2] - eye[2]);
+      const off = this.place(s.c[0], s.c[2]);
+      if (!off) continue;
+      const c = s.c.map((q, i) => q + off[i]);
+      const d = Math.hypot(c[0] - eye[0], c[2] - eye[2]);
       if (d > 45) continue;
       const k = s.grow ? 0.25 + 0.75 * (1 - (1 - Math.min(1, s.t / s.grow)) ** 2) : Math.min(1, 0.6 + s.t * 5);
-      this.quad(s.c, s.a.map((q) => q * k), s.b.map((q) => q * k), 4, [this.lightAt({ x: s.c[0], y: s.c[2] }), Math.min(1, s.t / 90), 0], s.a0 * Math.min(1, (45 - d) / 10));
+      this.quad(c, s.a.map((q) => q * k), s.b.map((q) => q * k), 4, [this.lightAt({ x: s.c[0], y: s.c[2] }), Math.min(1, s.t / 90), 0], s.a0 * Math.min(1, (45 - d) / 10));
     }
   }
   use(name, vals = {}) {
@@ -712,7 +749,7 @@ export class View {
     const pitch = v.pitch + v.kick;
     const off = lerp(p.pleanOff, p.leanOff);
     const lean = off / MOVES.lean;
-    const eye = [lerp(p.px, p.x) - Math.sin(v.yaw) * off, lerp(p.peye, p.eye) - p.leanDrop - (v.dip ?? 0) + lerp(p.phop, p.hop) + Math.sin(v.bob * 2) * 0.018 * v.move * v.shake, lerp(p.py, p.y) + Math.cos(v.yaw) * off];
+    const eye = [lerp(p.px, p.x) - Math.sin(v.yaw) * off, lerp(p.peye, p.eye) - p.leanDrop - (v.dip ?? 0) + lerp(p.phop, p.hop) + lerp(p.plift ?? 0, p.lift ?? 0) + Math.sin(v.bob * 2) * 0.018 * v.move * v.shake, lerp(p.py, p.y) + Math.cos(v.yaw) * off];
     if (w.slip) {
       eye[0] += lerp(w.slip.px, w.slip.x);
       eye[2] += lerp(w.slip.py, w.slip.y);
@@ -740,7 +777,8 @@ export class View {
     const folk = w.merchant ? [w.merchant] : w.pals ? [...w.enemies, ...w.pals] : w.enemies;
     if (w.pals) pairUp(w);
     for (const e of folk) {
-      const near = Math.hypot(e.x - eye[0], e.y - eye[2]) < v.far;
+      const off = this.place(e.x, e.y);
+      const near = off && Math.hypot(e.x + off[0] - eye[0], e.y + off[2] - eye[2]) < v.far;
       if (near && !e.dead) animate(this.stateOf(e).anim, e, v.dt, v.alpha);
     }
     for (const g of this.gibs) {
@@ -750,15 +788,17 @@ export class View {
     }
     this.men = [];
     for (const e of folk) {
-      const dx = e.x - eye[0];
-      const dy = e.y - eye[2];
+      const off = this.place(e.x, e.y);
+      if (!off) continue;
+      const dx = e.x + off[0] - eye[0];
+      const dy = e.y + off[2] - eye[2];
       const d = Math.hypot(dx, dy);
       const see = Math.abs(pitch) > 0.7 || d < 3 || dx * Math.cos(yaw) + dy * Math.sin(yaw) >= Math.cos(half) * d - 2;
-      if (d > v.far || (!see && d > 45) || !this.here(e)) continue;
+      if (d > v.far || (!see && d > 45)) continue;
       const out = new Parts();
       const S = this.stateOf(e);
       const bones = drawScav(out, e, v.alpha, S.anim);
-      this.men.push({ list: out.list, e, bones, wounds: S.wounds, d, see, lo: d > 22 * this.zoom, sky: this.lightAt(e) });
+      this.men.push({ list: out.list, off, e, bones, wounds: S.wounds, d, see, lo: d > 22 * this.zoom, sky: this.lightAt(e) });
     }
     this.things = this.lying(v, eye);
     const zone = this.zone ? w.zones[this.zone - 1] : null;
@@ -814,22 +854,27 @@ export class View {
     const vis = [...this.chunks.values()].filter((c) => c.layer === layer && chunkDist(c.cx, c.cy, eye[0], eye[2]) < v.far && visible(c)).sort((a, b) => chunkDist(a.cx, a.cy, eye[0], eye[2]) - chunkDist(b.cx, b.cy, eye[0], eye[2]));
     this.use('solid', { clip });
     this.useTex('mats');
-    for (const c of vis) this.drawMesh(c.solid);
+    for (const c of vis) {
+      this.drawMesh(c.solid);
+      if (c.inner) this.drawMesh(chunkDist(c.cx, c.cy, eye[0], eye[2]) < CLIMB.inner * this.zoom ? c.inner : c.panes);
+    }
     this.drawProps('solid', [['near', 'near'], ['far', 'far']]);
     this.set({ clip: NOCLIP });
     for (const m of this.men) {
       if (!m.see) continue;
       this.set({ skyMul: m.sky, shine: m.bones.fx?.shine ?? SHINE });
-      this.drawParts(m.list, null, m.lo, this.gore ? m.wounds : null);
+      this.drawParts(m.list, shifted(m.off), m.lo, this.gore ? m.wounds : null);
     }
     this.set({ shine: SHINE });
     for (const g of this.gibs) {
+      const off = this.place(g.M.o[0], g.M.o[2]);
+      if (!off) continue;
       this.set({ skyMul: this.lightAt({ x: g.M.o[0], y: g.M.o[2] }) });
-      this.drawParts(g.list, null, Math.hypot(g.M.o[0] - eye[0], g.M.o[2] - eye[2]) > 22 * this.zoom, g.wounds);
+      this.drawParts(g.list, shifted(off), Math.hypot(g.M.o[0] + off[0] - eye[0], g.M.o[2] + off[2] - eye[2]) > 22 * this.zoom, g.wounds);
     }
     for (const t of this.things) {
       this.set({ skyMul: t.sky });
-      this.drawParts(t.list);
+      this.drawParts(t.list, shifted(t.off ?? STAY));
     }
     this.use('leaf', { clip });
     this.useTex('leaf');
@@ -849,11 +894,37 @@ export class View {
       this.set({ model, clip: NOCLIP, shift: [below[0], below[2]] });
       for (const c of town) this.drawMesh(c.ground);
       this.use('solid', { model });
-      for (const c of town) this.drawMesh(c.solid);
+      for (const c of town) {
+        this.drawMesh(c.solid);
+        if (c.panes) this.drawMesh(c.panes);
+      }
       this.drawProps('solid', [['far', 'near'], ['far', 'far']]);
       this.use('leaf', { model });
       this.useTex('leaf');
       this.drawProps('leaf', [['far', 'near'], ['far', 'far']], false);
+    }
+    for (const s of w.stacks ?? []) {
+      const f = zone ? s.at.findIndex((q) => q.zone === this.zone) : 0;
+      if (f < 0) continue;
+      const W = s.wells[f];
+      if (Math.hypot(W.x + 1.5 - eye[0], W.y + 2 - eye[2]) > (floorOf(w, p.x, p.y) ? 45 : CLIMB.inner)) continue;
+      const model = EYE4.slice();
+      model.set([s.at[f].x, -f * s.floor, s.at[f].y], 12);
+      this.use('solid', { model, clip: NOCLIP });
+      this.useTex('mats');
+      this.drawMesh(this.wellOf(s));
+    }
+    for (const { layer: on, rect: r, off } of this.links) {
+      const E = [eye[0] - off[0], 0, eye[2] - off[2]];
+      const model = EYE4.slice();
+      model.set(off, 12);
+      const list = [...this.chunks.values()].filter((c) => c.layer === on && c.cx * CHUNK < r.x + r.w && (c.cx + 1) * CHUNK > r.x && c.cy * CHUNK < r.y + r.h && (c.cy + 1) * CHUNK > r.y);
+      this.gather(E, v.far, (c) => list.includes(c), on);
+      const edge = [r.x + off[0], r.y + off[2]];
+      this.use('solid', { model, clip: new Float32Array([edge[0] - 0.4, edge[1] - 0.4, edge[0] + r.w + 0.4, edge[1] + r.h + 0.4]) });
+      this.useTex('mats');
+      for (const c of list) if (on || c.inner) this.drawMesh(on ? c.solid : c.inner);
+      this.drawProps('solid', [['near', 'near'], ['far', 'far']]);
     }
     this.use('sky');
     gl.bindVertexArray(this.empty);
@@ -880,8 +951,8 @@ export class View {
     const put = (c, k) => n < 6 && pts.set([...c, k], n++ * 4);
     if (this.flash > 0) put(eye.map((q, i) => q + B.f[i] * 1.1 + B.r[i] * 0.15), this.sup ? 0.12 : this.w.home ? 0.35 : 1);
     (this.flashes ?? []).slice(-2).forEach((f) => f.at && put(f.at, 0.8));
-    for (const b of this.booms) if (b.t < 0.35) put([b.x, 1.1, b.y], (b.white ? 16 : 9) * (1 - b.t / 0.35) ** 2);
-    const near = (this.w.fires ?? []).filter((f) => this.here(f)).map((f) => [Math.hypot(f.x - eye[0], f.y - eye[2]), f]).filter(([d]) => d < 45).sort((a, b) => a[0] - b[0]);
+    for (const b of this.booms) if (b.t < 0.35 && this.place(b.x, b.y) === STAY) put([b.x, 1.1, b.y], (b.white ? 16 : 9) * (1 - b.t / 0.35) ** 2);
+    const near = (this.w.fires ?? []).filter((f) => this.place(f.x, f.y) === STAY).map((f) => [Math.hypot(f.x - eye[0], f.y - eye[2]), f]).filter(([d]) => d < 45).sort((a, b) => a[0] - b[0]);
     for (const [, f] of near.slice(0, 2)) put([f.x, 0.7, f.y], (0.9 + 0.25 * Math.sin(this.time * 13 + f.x)) * Math.min(1, (f.dur - f.t) / 1.5));
     return {
       beam: [range, cos(cone / 2 + NIGHT.soft / 2), cos(Math.max(1, cone / 2 - NIGHT.soft / 2)), (this.w.home ? HOME.torch : 1) * dim],
@@ -952,7 +1023,9 @@ export class View {
       const T = tracerOf(b);
       const l = Math.min(b.gone - 1, T.long) / 2;
       const d = [b.d.x, b.d.z, b.d.y];
-      const c = [b.x - d[0] * l, b.z - d[1] * l, b.y - d[2] * l];
+      const off = this.place(b.x, b.y);
+      if (!off) continue;
+      const c = [b.x - d[0] * l + off[0], b.z - d[1] * l + off[1], b.y - d[2] * l + off[2]];
       const e = c.map((q, i) => q - eye[i]);
       const side = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]];
       const n = Math.hypot(...side) || 1;
@@ -970,34 +1043,41 @@ export class View {
       if (!q.g) for (const k of ['vx', 'vy', 'vz']) q[k] *= Math.exp(-2.5 * v.dt);
       q.x += q.vx * v.dt;
       q.y += q.vy * v.dt;
-      q.z = Math.max(0.01, q.z + q.vz * v.dt);
+      const low = w.wells ? liftAt(w, q.x, q.y) : 0;
+      q.z = Math.max(low + 0.01, q.z + q.vz * v.dt);
       if (q.blood) {
         if (q.z <= floorAt(w, q.x, q.y)) {
           if (Math.random() < 0.3) this.stain(groundStain(w, q.x, q.y, q.s * (1.6 + Math.random() * 3)));
           q.t = 0;
           continue;
         }
+        const off = this.place(q.x, q.y);
+        if (!off) continue;
+        const o = [q.x + off[0], q.z + off[1], q.y + off[2]];
         const V = [q.vx, q.vz, q.vy];
         const n = Math.hypot(...V) || 1;
         const D = V.map((c) => c / n);
-        const E = [q.x - eye[0], q.z - eye[1], q.y - eye[2]];
+        const E = o.map((c, i) => c - eye[i]);
         const side = [D[1] * E[2] - D[2] * E[1], D[2] * E[0] - D[0] * E[2], D[0] * E[1] - D[1] * E[0]];
         const sl = Math.hypot(...side) || 1;
-        this.quad([q.x, q.z, q.y], mul(D, q.s + n * 0.009), mul(side, (q.s * 0.75) / sl), 3, q.col, 1);
+        this.quad(o, mul(D, q.s + n * 0.009), mul(side, (q.s * 0.75) / sl), 3, q.col, 1);
         continue;
       }
-      if (q.z <= 0.01 && q.g) q.vx = q.vy = 0;
+      if (q.z <= low + 0.01 && q.g) q.vx = q.vy = 0;
       const u = Math.max(0, q.t / q.life);
       const s = q.kind === 2 ? q.s * (1 + (1 - Math.min(1, u)) * q.grow) : q.s;
-      this.quad([q.x, q.z, q.y], mul(B.r, s), mul(B.u, s), q.kind, q.col, q.kind === 2 ? q.a * Math.min(1, u * 1.4) : 1);
+      const off = this.place(q.x, q.y);
+      if (off) this.quad([q.x + off[0], q.z + off[1], q.y + off[2]], mul(B.r, s), mul(B.u, s), q.kind, q.col, q.kind === 2 ? q.a * Math.min(1, u * 1.4) : 1);
     }
     this.bits = this.bits.filter((q) => q.t > 0);
     for (const f of this.flashes ?? []) {
       f.t -= v.dt;
       const e = this.who(f.id);
       if (!e || e.dead) continue;
-      const G = this.men.find((m) => m.e === e)?.bones.gun;
-      const c = G && e.gun ? at(G, ...tipOf(e.gun.id, e.gun.att)) : at(facing(e.x, 1.4, e.y, e.yaw), 0.1, 0, 1.05);
+      const m = this.men.find((q) => q.e === e);
+      if (!m) continue;
+      const G = m.bones.gun;
+      const c = (G && e.gun ? at(G, ...tipOf(e.gun.id, e.gun.att)) : at(facing(e.x, 1.4 + (e.lift ?? 0), e.y, e.yaw), 0.1, 0, 1.05)).map((q, i) => q + m.off[i]);
       f.at = c;
       const s = (0.22 + Math.random() * 0.12) * (f.sup ? 0.3 : 1);
       this.quad(c, mul(B.r, s), mul(B.u, s), 1, [7, 4.2, 1.8], Math.random());
@@ -1007,13 +1087,13 @@ export class View {
   lying(v, eye) {
     const { w } = this;
     const out = [];
-    const near = (x, y) => Math.hypot(x - eye[0], y - eye[2]) < Math.min(v.far, 60) && this.here({ x, y });
+    const near = (x, y) => Math.hypot(x - eye[0], y - eye[2]) < Math.min(v.far, 60) && this.place(x, y) === STAY;
     for (const o of visitors(w, this.time)) if (o.zone === this.zone && Math.hypot(o.x - eye[0], o.y - eye[2]) < v.far + 20) out.push({ list: o.list, sky: 1 });
     for (const g of w.throwables) {
       if (!near(g.x, g.y) || (!g.landed && g.t < 0.08)) continue;
       const x = (g.px ?? g.x) + (g.x - (g.px ?? g.x)) * v.alpha;
       const y = (g.py ?? g.y) + (g.y - (g.py ?? g.y)) * v.alpha;
-      const [h] = heightOf(g);
+      const h = heightOf(g)[0] + (w.wells ? liftAt(w, x, y) : 0);
       const kind = g.shell ? 'grenade' : g.kind;
       const a = Math.atan2(g.dy, g.dx);
       const M = joint(facing(x, h, y, a), 0, 0, 0, g.landed ? 0 : g.shell ? 0 : g.t * 9, 0, g.landed && !g.shell ? 1.45 : 0);
@@ -1022,7 +1102,7 @@ export class View {
     }
     for (const c of w.containers) {
       if (c.kind !== 'pile' || !c.items.length || !near(c.x, c.y)) continue;
-      out.push({ list: [['thing.bag', facing(c.x, 0, c.y, (c.id * 2.4) % 6.28), 1, '']], sky: this.lightAt(c) });
+      out.push({ list: [['thing.bag', facing(c.x, w.wells ? liftAt(w, c.x, c.y) : 0, c.y, (c.id * 2.4) % 6.28), 1, '']], sky: this.lightAt(c) });
     }
     for (const e of w.targets ?? []) {
       const t = w.time - (e.lastHitTime ?? -99);
@@ -1037,19 +1117,20 @@ export class View {
     for (const s of w.smokes) {
       const r = smokeRadius(s);
       const fade = Math.max(0, Math.min(1, (s.dur - s.t) / 4, s.t / 0.6));
-      if (!(r > 0) || Math.hypot(s.x - eye[0], s.y - eye[2]) > v.far) continue;
+      const o = this.floorPlace(s.x, s.y);
+      if (!(r > 0) || !o || Math.hypot(o[0] - eye[0], o[2] - eye[2]) > v.far) continue;
       const list = [];
       for (let i = 0; i < 46; i++) {
         const a = hash(i, s.x) * 6.28 + s.t * 0.06 * (i % 2 ? 1 : -1);
         const d = Math.sqrt(hash(i, s.y + 3)) * r * 0.85;
-        const c = [s.x + Math.cos(a) * d, 0.35 + hash(i, 7) * Math.min(2.6, r * 0.75) + Math.sin(s.t * 0.4 + i) * 0.1, s.y + Math.sin(a) * d];
+        const c = [o[0] + Math.cos(a) * d, o[1] + 0.35 + hash(i, 7) * Math.min(2.6, r * 0.75) + Math.sin(s.t * 0.4 + i) * 0.1, o[2] + Math.sin(a) * d];
         list.push([Math.hypot(...c.map((q, k) => q - eye[k])), c, r * (0.34 + hash(i, 9) * 0.2)]);
       }
       for (const [, c, z] of list.sort((a, b) => b[0] - a[0])) this.quad(c, mul(B.r, z), mul(B.u, z), 2, [0.52, 0.53, 0.52], 0.8 * fade);
     }
     for (const f of w.fires) {
-      const d = Math.hypot(f.x - eye[0], f.y - eye[2]);
-      if (d > v.far) continue;
+      const o = this.floorPlace(f.x, f.y);
+      if (!o || Math.hypot(o[0] - eye[0], o[2] - eye[2]) > v.far) continue;
       const fade = Math.min(1, (f.dur - f.t) / 1.5, f.t / 0.25);
       for (let i = 0; i < 34; i++) {
         const u = (this.time * (0.9 + hash(i, 3) * 0.7) + hash(i, 5)) % 1;
@@ -1057,16 +1138,17 @@ export class View {
         const l = Math.sqrt(hash(i, f.y + 1)) * f.radius * 0.9;
         const z = (0.34 + hash(i, 8) * 0.25) * (1 - u * 0.6) * fade;
         const k = (1 - u) * fade;
-        this.quad([f.x + Math.cos(a) * l, 0.1 + u * (0.8 + hash(i, 6) * 0.7), f.y + Math.sin(a) * l], mul(B.r, z * 0.7), mul([0, 1, 0], z), 5, [2.6 * k, 1.0 * k, 0.24 * k], hash(i, 2) + this.time * 0.3);
+        this.quad([o[0] + Math.cos(a) * l, o[1] + 0.1 + u * (0.8 + hash(i, 6) * 0.7), o[2] + Math.sin(a) * l], mul(B.r, z * 0.7), mul([0, 1, 0], z), 5, [2.6 * k, 1.0 * k, 0.24 * k], hash(i, 2) + this.time * 0.3);
       }
       if (v.dt > 0 && Math.random() < v.dt * 9) this.bits.push({ kind: 2, a: 0.35, x: f.x + (Math.random() - 0.5) * f.radius, y: f.y + (Math.random() - 0.5) * f.radius, z: 1.1, vx: 0.2, vy: 0.1, vz: 1.3, s: 0.3, t: 1.6, life: 1.6, col: [0.07, 0.065, 0.06], g: 0, grow: 2.8 });
     }
     for (const m of this.men) {
       if (!(m.e.burn) || m.d > 60) continue;
+      const foot = [m.e.x + m.off[0], (m.e.lift ?? 0) + m.off[1], m.e.y + m.off[2]];
       for (let i = 0; i < 9; i++) {
         const u = (this.time * 1.4 + hash(i, 4)) % 1;
         const z = 0.24 * (1 - u * 0.5);
-        this.quad([m.e.x + (hash(i, 1) - 0.5) * 0.4, 0.3 + hash(i, 2) * 1.1 + u * 0.5, m.e.y + (hash(i, 3) - 0.5) * 0.4], mul(B.r, z * 0.7), mul([0, 1, 0], z), 5, [2.4 * (1 - u), 0.9 * (1 - u), 0.2 * (1 - u)], hash(i, 6) + this.time * 0.4);
+        this.quad([foot[0] + (hash(i, 1) - 0.5) * 0.4, foot[1] + 0.3 + hash(i, 2) * 1.1 + u * 0.5, foot[2] + (hash(i, 3) - 0.5) * 0.4], mul(B.r, z * 0.7), mul([0, 1, 0], z), 5, [2.4 * (1 - u), 0.9 * (1 - u), 0.2 * (1 - u)], hash(i, 6) + this.time * 0.4);
       }
     }
     for (const b of this.booms) {
@@ -1074,14 +1156,15 @@ export class View {
       if (b.t > 0.35) continue;
       const k = 1 - b.t / 0.35;
       const z = b.white ? 1.4 + b.t * 6 : b.r * (0.35 + b.t * 2.2);
-      this.quad([b.x, 0.8, b.y], mul(B.r, z), mul(B.u, z), 6, b.white ? [22 * k, 22 * k, 24 * k] : [12 * k, 5.6 * k, 1.7 * k], b.x);
+      const o = this.floorPlace(b.x, b.y);
+      if (o) this.quad([o[0], o[1] + 0.8, o[2]], mul(B.r, z), mul(B.u, z), 6, b.white ? [22 * k, 22 * k, 24 * k] : [12 * k, 5.6 * k, 1.7 * k], b.x);
     }
     this.booms = this.booms.filter((b) => b.t <= 0.35);
     if (w.raid) extractDefs(w).forEach((e, i) => {
       const { state } = extractStatus(w, i);
       const col = state === 'open' ? [0.12, 0.62, 0.2] : state === 'soon' ? [0.6, 0.45, 0.08] : null;
       const d = Math.hypot(e.x - eye[0], e.y - eye[2]);
-      if (!col || d > v.far || !this.here(e)) return;
+      if (!col || d > v.far || !this.place(e.x, e.y)) return;
       const n = Math.max(24, Math.round(e.radius * 9));
       for (let k = 0; k < n; k++) {
         if (k % 3 === 2) continue;

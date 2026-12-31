@@ -6,6 +6,7 @@ import { MAPS } from '../../src/data/maps.js';
 import { NET, PLACES } from './fdata.js';
 import { Mirror } from './fmirror.js';
 import { Pals } from './fpals.js';
+import { stackCity } from './fstack.js';
 import { Caller, cleanRoomCode } from './frtc.js';
 import { INNER, Room, makeInvite } from './froom.js';
 export { chaseCam } from './fpals.js';
@@ -55,7 +56,7 @@ export class FpsClient extends NetClient {
   handle(msg) {
     if (msg.t === 'w') {
       if (this.world || !Number.isInteger(msg.id) || !Number.isInteger(msg.seed)) return;
-      const w = createMirror(msg.seed, msg.id, this.room);
+      const w = stackCity(createMirror(msg.seed, msg.id, this.room));
       w.time = Number.isFinite(msg.time) ? msg.time : 0;
       w.tick = Number.isInteger(msg.tick) ? msg.tick : 0;
       w.coop = true;

@@ -3,20 +3,22 @@ import { B, F, isStructure } from '../../src/sim/tiles.js';
 import { hash2 } from '../../src/sim/rng.js';
 import { MAIN_W } from '../../src/sim/mapgen_city.js';
 import { zoneOf } from '../../src/sim/zones.js';
+import { paneAt, wellAt } from './fstack.js';
 import { extractDefs, extractStatus, raidElapsed } from '../../src/sim/raid.js';
-import { SEWER_H, VISIT, WALL_H } from './fdata.js';
+import { DOOR_H, SEWER_H, STACKS, VISIT, WALL_H } from './fdata.js';
 import { flatRing } from './fshape.js';
 import { facing as facingOf, joint } from './fmodel.js';
 export { MAIN_W };
 const inside = (b, x, y) => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
 export const TOWERS = {
-  tower: { floor: 4.2, n: 3, wall: ['concrete', [0.72, 0.78, 0.86]], trim: [0.5, 0.56, 0.64], glass: 0.94, tall: 0.78 },
-  hospital: { floor: 3.7, n: 2, wall: ['plaster', [1.08, 1.08, 1.04]], trim: [0.42, 0.82, 0.68], glass: 0.7, tall: 0.45, cross: true },
-  mall: { floor: 4.4, n: 2, wall: ['plaster', [1.05, 0.92, 0.78]], trim: [1.25, 0.34, 0.26], glass: 0.86, tall: 0.42, every: 2 },
-  teaching: { floor: 3.7, n: 2, wall: ['stone', [1.2, 0.72, 0.56]], trim: [1.1, 1.02, 0.88], glass: 0.62, tall: 0.5 },
-  police: { floor: 3.6, n: 2, wall: ['concrete', [0.98, 0.98, 0.98]], trim: [0.3, 0.44, 0.9], glass: 0.6, tall: 0.42 },
-  psych: { floor: 3.7, n: 2, wall: ['plaster', [0.72, 0.78, 0.66]], trim: [0.5, 0.52, 0.44], glass: 0.5, tall: 0.5, every: 2, bars: true },
+  tower: { n: 3, wall: ['concrete', [0.72, 0.78, 0.86]], trim: [0.5, 0.56, 0.64], glass: 0.94, tall: 0.78 },
+  hospital: { n: 2, wall: ['plaster', [1.08, 1.08, 1.04]], trim: [0.42, 0.82, 0.68], glass: 0.7, tall: 0.45, cross: true },
+  mall: { n: 2, wall: ['plaster', [1.05, 0.92, 0.78]], trim: [1.25, 0.34, 0.26], glass: 0.86, tall: 0.42, every: 2 },
+  teaching: { n: 2, wall: ['stone', [1.2, 0.72, 0.56]], trim: [1.1, 1.02, 0.88], glass: 0.62, tall: 0.5 },
+  police: { n: 2, wall: ['concrete', [0.98, 0.98, 0.98]], trim: [0.3, 0.44, 0.9], glass: 0.6, tall: 0.42 },
+  psych: { n: 2, wall: ['plaster', [0.72, 0.78, 0.66]], trim: [0.5, 0.52, 0.44], glass: 0.5, tall: 0.5, every: 2, bars: true },
 };
+for (const [k, T] of Object.entries(TOWERS)) T.floor = STACKS[k].floor;
 export const PARAPET = 1.1;
 export const towerTop = (name) => (TOWERS[name] ? TOWERS[name].floor * TOWERS[name].n : 0);
 export const ROOMS = { tower: 20, hospital: 21, mall: 22, teaching: 23, police: 24, psych: 25, subway: 26, sewer: 27 };
@@ -38,14 +40,17 @@ export function citySites(w) {
     const kind = roof ? 'hvac' : z.building === 'psych' && z.floor === 1 ? 'desk' : z.building === 'hospital' && z.floor === 1 ? 'bed' : FURNITURE[z.building];
     rooms.push({ x: z.x, y: z.y, w: z.w, h: z.h, kind, roof, zone: z });
   }
-  map.sites.city = { rooms, shells: w.buildings.filter((b) => TOWERS[b.name] && !b.inside), roof: rooms.find((r) => r.roof) ?? null, pipe: rooms.find((r) => r.zone?.building === 'sewer') ?? null };
+  const W = w.wells?.find((q) => q.zone && w.zones[q.zone - 1].label.endsWith('屋頂'));
+  const hut = W && { x: W.x - 1, y: W.y - 1, w: 5, h: W.run + 2 };
+  map.sites.city = { rooms, hut, shells: w.buildings.filter((b) => TOWERS[b.name] && !b.inside), roof: rooms.find((r) => r.roof) ?? null, pipe: rooms.find((r) => r.zone?.building === 'sewer') ?? null };
 }
 const roomAt = (map, x, y) => map.sites?.city?.rooms.find((r) => inside(r, x, y));
 export const furniture = (map, x, y) => roomAt(map, x, y)?.kind ?? 'table';
-export const onRoof = (map, x, y) => Boolean(map.sites?.city?.roof && inside(map.sites.city.roof, x, y));
+export const onRoof = (map, x, y) => Boolean(map.sites?.city?.roof && inside(map.sites.city.roof, x, y) && !inHut(map, x, y));
+export const inHut = (map, x, y) => Boolean(map.sites?.city?.hut && inside(map.sites.city.hut, x, y));
 export const inPipe = (map, x, y) => roomAt(map, x, y)?.zone?.building === 'sewer';
 export const ceilAt = (map, x, y) => (map.sites?.city?.pipe && inside(map.sites.city.pipe, x, y) ? SEWER_H : WALL_H);
-const shellAt = (map, x, y) => map.sites?.city?.shells.find((b) => inside(b, x, y));
+export const shellAt = (map, x, y) => map.sites?.city?.shells.find((b) => inside(b, x, y));
 export function cityRoofs(w, roof) {
   if (!w.zoneGrid) return roof;
   const { map } = w;
@@ -53,7 +58,7 @@ export function cityRoofs(w, roof) {
     const open = z.label.endsWith('屋頂');
     for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) {
       const i = y * map.w + x;
-      roof[i] = open || map.block[i] === B.VOID ? 0 : 1;
+      roof[i] = (open && !inHut(map, x, y)) || map.block[i] === B.VOID ? 0 : 1;
     }
   }
   return roof;
@@ -79,26 +84,48 @@ const facing = ([dx, dy], x, y) => {
   const Y = (a, d) => (dx ? y + a : y + (dy > 0 ? 1 + d : -d));
   return { X, Y, box: (g, a0, z0, d0, a1, z1, d1, e = 0) => g.box(Math.min(X(a0, d0), X(a1, d1)), z0, Math.min(Y(a0, d0), Y(a1, d1)), Math.max(X(a0, d0), X(a1, d1)), z1, Math.max(Y(a0, d0), Y(a1, d1)), e) };
 };
-export function shellBlock(g, map, x, y) {
+export function shellBlock(g, w, x, y, panes) {
+  const { map } = w;
   const s = shellAt(map, x, y);
   if (!s) return;
   const T = TOWERS[s.name];
   const top = towerTop(s.name);
   const on = (a, b) => inside(s, a, b);
-  g.set('concrete', [0.62, 0.62, 0.6], 0.95);
-  g.box(x, top - 0.02, y, x + 1, top, y + 1, 0, 'x-x+z-z+y-');
+  if (!wellAt(w, x, y)) {
+    g.set('concrete', [0.62, 0.62, 0.6], 0.95);
+    g.box(x, top - 0.02, y, x + 1, top, y + 1, 0, 'x-x+z-z+y-');
+  }
   for (const D of SIDES) {
     const [dx, dy] = D;
     if (on(x + dx, y + dy)) continue;
     const F0 = facing(D, x, y);
     const along = dx ? y - s.y : x - s.x;
     const len = dx ? s.h : s.w;
-    const door = map.getBlock(x, y) === B.ENTRANCE;
+    const id = map.getBlock(x, y);
+    const door = isDoorway(id);
     const end = along === 0 || along === len - 1;
+    g.set(...T.wall, 0.92);
+    for (const [lo, hi] of door ? [[DOOR_H, T.floor]] : id === B.WINDOW ? [[0, 1], [2, T.floor]] : [[0, T.floor]]) {
+      g.quad(...[[0, lo], [1, lo], [1, hi], [0, hi]].map(([a, z]) => [F0.X(a, 0), z, F0.Y(a, 0)]), [[0, lo], [1, lo], [1, hi], [0, hi]].map(([a, z]) => [((dx ? y : x) + a) / 2.5, -z / 2.5]), Array(4).fill([dx, 0, dy]));
+    }
+    if (id === B.WINDOW) {
+      panes.set('gunmetal', [0.05, 0.055, 0.065], 0.6);
+      F0.box(panes, 0, 1, -0.12, 1, 2, -0.1);
+      g.set('plaster', T.trim.map((v) => v * 0.8), 0.9);
+      F0.box(g, -0.02, 0.92, 0, 1.02, 1.01, 0.1);
+      F0.box(g, -0.02, 2, 0, 1.02, 2.08, 0.05);
+      if (T.bars) {
+        g.set('rust', [0.8, 0.75, 0.7], 0.9);
+        for (let i = 1; i < 6; i++) F0.box(g, i / 6 - 0.012, 1, 0.03, i / 6 + 0.012, 2, 0.055);
+        F0.box(g, 0, 1.48, 0.025, 1, 1.51, 0.06);
+      }
+    }
     for (let f = 0; f < T.n; f++) {
       const z = f * T.floor;
-      g.set(...T.wall, 0.92);
-      F0.box(g, 0, z, -0.2, 1, z + T.floor, 0);
+      if (f) {
+        g.set(...T.wall, 0.92);
+        F0.box(g, 0, z, -0.2, 1, z + T.floor, 0);
+      }
       g.set('plaster', T.trim, 0.95);
       F0.box(g, 0, z + T.floor - 0.42, 0, 1, z + T.floor - 0.06, 0.05);
       if (end) {
@@ -106,9 +133,9 @@ export function shellBlock(g, map, x, y) {
         F0.box(g, 0, z, 0, 1, z + T.floor - 0.42, 0.07);
         continue;
       }
-      if ((T.every && (along + f) % T.every) || (door && f === 0)) continue;
+      if (!f || (T.every && (along + f) % T.every)) continue;
       const w0 = (1 - T.glass) / 2;
-      const z0 = z + (f === 0 && T.tall < 0.7 ? 1.25 : 0.72);
+      const z0 = z + 0.72;
       const z1 = Math.min(z + T.floor - 0.55, z0 + T.floor * T.tall);
       const broken = hash2(x * 3 + dx, y * 3 + dy, 130 + f);
       g.set('gunmetal', broken < 0.16 ? [0.05, 0.05, 0.05] : GLASS.map((v) => v * (0.8 + broken * 0.5)), 0.95);
@@ -131,6 +158,7 @@ export function shellBlock(g, map, x, y) {
     F0.box(g, 0, top + PARAPET - 0.1, -0.24, 1, top + PARAPET, 0.06);
     g.set('concrete', [0.7, 0.7, 0.68], 0.8);
     if (!door) F0.box(g, 0, 0, 0, 1, 0.5, 0.06);
+    else awning(g, F0);
     if (T.cross && along === (len >> 1) && T.n > 1) {
       const z = top - T.floor * 0.5;
       g.set('plaster', [1.3, 1.3, 1.25], 0.95);
@@ -139,6 +167,50 @@ export function shellBlock(g, map, x, y) {
       F0.box(g, 0.24, z - 0.85, 0.1, 0.76, z + 0.85, 0.14);
       F0.box(g, -0.35, z - 0.26, 0.1, 1.35, z + 0.26, 0.142);
     }
+  }
+}
+const isDoorway = (id) => id === B.DOOR || id === B.DOOR_OPEN || id === B.LOCKED;
+export const mainDoor = (map, x, y) => {
+  const s = isDoorway(map.getBlock(x, y)) && shellAt(map, x, y);
+  return Boolean(s) && SIDES.some(([dx, dy]) => !inside(s, x + dx, y + dy));
+};
+function awning(g, F0) {
+  g.set('concrete', [0.6, 0.6, 0.6], 0.9);
+  F0.box(g, -1, 2.62, 0, 2, 2.78, 1.5, 0.02);
+  sign(g, F0, 'in', 2.36, 1.42);
+}
+export function blindWindow(g, z, x, y, dx, dy) {
+  const T = TOWERS[z.building];
+  const along = dx ? y - z.y : x - z.x;
+  const edge = dx ? (dx > 0 ? x === z.x : x === z.x + z.w - 1) : dy > 0 ? y === z.y : y === z.y + z.h - 1;
+  if (!T || !edge || !paneAt(along)) return;
+  const F0 = facing([dx, dy], x, y);
+  const [lo, hi] = [0.95, 2.2];
+  const right = along % 4 === 2;
+  const h = hash2(x >> 1, y >> 1, 140 + z.floor);
+  g.set('glow', [0.028, 0.034, 0.05]);
+  F0.box(g, 0, lo, 0, 1, hi, 0.012);
+  g.set('fence', [0.95, 0.96, 0.95], 0.45);
+  F0.box(g, 0, lo - 0.07, 0, 1, lo, 0.13);
+  F0.box(g, 0, hi, 0, 1, hi + 0.06, 0.05);
+  F0.box(g, right ? 0.95 : 0, lo, 0, right ? 1 : 0.05, hi, 0.05);
+  F0.box(g, right ? 0 : 0.975, lo, 0, right ? 0.025 : 1, hi, 0.04);
+  if (T.bars) {
+    g.set('rust', [0.8, 0.75, 0.7], 0.4);
+    for (let i = 0; i < 6; i++) F0.box(g, (i + 0.5) / 6 - 0.012, lo, 0.05, (i + 0.5) / 6 + 0.012, hi, 0.075);
+  } else if (h < 0.45) {
+    const bottom = lo + (h < 0.12 ? 0.5 : 0.04);
+    g.set('plaster', [0.92, 0.92, 0.86], 0.42);
+    for (let q = hi - 0.05; q > bottom; q -= 0.075) F0.box(g, 0.02, q - 0.045, 0.022, 0.98, q, 0.04);
+    F0.box(g, 0.01, hi - 0.05, 0.015, 0.99, hi, 0.07);
+  } else if (h < 0.8) {
+    const c = { tower: [0.5, 0.55, 0.62], hospital: [0.55, 0.85, 0.75], mall: [0.8, 0.5, 0.4], teaching: [0.5, 0.65, 0.5], police: [0.5, 0.55, 0.7] }[z.building] ?? [0.7, 0.7, 0.7];
+    for (let i = 0; i < 8; i++) {
+      g.set('cloth', c.map((v) => v * (i % 2 ? 0.8 : 1)), 0.4);
+      F0.box(g, i / 8, lo - 0.12, 0.05, (i + 1) / 8, hi + 0.02, i % 2 ? 0.065 : 0.09);
+    }
+    g.set('gunmetal', [0.6, 0.6, 0.58], 0.5);
+    F0.box(g, -0.02, hi + 0.02, 0.04, 1.02, hi + 0.045, 0.07);
   }
 }
 export function entrance(g, map, x, y, room, lit) {

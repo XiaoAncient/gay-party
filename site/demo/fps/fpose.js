@@ -15,7 +15,7 @@ const headAt = (e, z) => ({ x: e.x, y: e.y, z });
 function sees(w, e, p, z) {
   const from = headAt(e, z);
   const up = p.prone ? BODY.prone : p.crouching ? BODY.crouch : BODY.stand;
-  return canSee(w, from, { x: p.x, y: p.y, z: up.top * 0.75 + (p.hop ?? 0) }) || canSee(w, from, { x: p.x, y: p.y, z: up.head + (p.hop ?? 0) });
+  return canSee(w, from, { x: p.x, y: p.y, z: up.top * 0.75 + (p.hop ?? 0) + (p.lift ?? 0) }) || canSee(w, from, { x: p.x, y: p.y, z: up.head + (p.hop ?? 0) + (p.lift ?? 0) });
 }
 const roomToLie = (w, e, yaw) => BODY.lying.every((k) => !insideSolid(w, e.x - Math.cos(yaw) * k, e.y - Math.sin(yaw) * k, BODY.lyingZ));
 function lie(w, e, on) {

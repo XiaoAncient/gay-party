@@ -3,6 +3,7 @@ import { B, isStructure } from '../../src/sim/tiles.js';
 import { hash2 } from '../../src/sim/rng.js';
 import { DOORS, DOOR_H } from './fdata.js';
 import { Geo, ring } from './fshape.js';
+import { mainDoor } from './fcity.js';
 const DOORISH = new Set([B.DOOR, B.DOOR_OPEN, B.LOCKED]);
 export const isDoor = (b) => DOORISH.has(b);
 export function alongX(map, x, y) {
@@ -13,7 +14,7 @@ const KIND = {
   10: 'panel2', 11: 'flush', 12: 'panel', 13: 'steel', 14: 'flush', 15: 'panel2', 16: 'panel',
   20: 'flush', 21: 'flush', 22: 'flush', 23: 'flush2', 24: 'flush2', 25: 'flush', 26: 'steel', 27: 'rust',
 };
-export const KINDS = ['plank', 'panel', 'panel2', 'flush', 'flush2', 'steel', 'rust', 'lock', 'green'];
+export const KINDS = ['plank', 'panel', 'panel2', 'flush', 'flush2', 'steel', 'rust', 'glass', 'lock', 'green'];
 export const DOOR_PROPS = KINDS.flatMap((k) => ['0', '1', '2', '3'].map((n) => `door_${k}_${n}`));
 export function doorPlan(w, x, y) {
   const { map } = w;
@@ -27,7 +28,7 @@ export function doorPlan(w, x, y) {
   const [X, Y] = [x - ax * (n % 2), y - ay * (n % 2)];
   const roofed = (k) => (map.inBounds(X + ay * k, Y + ax * k) && w.roof[(Y + ax * k) * map.w + X + ay * k] ? 1 : 0);
   const i = y * map.w + x;
-  const kind = w.locks?.has(i) ? (map.getBlock(x, y) === B.LOCKED ? 'lock' : 'green') : KIND[w.roof[i] ? w.style?.[i] ?? 0 : map.sites?.mine ? 9 : 0] ?? 'plank';
+  const kind = map.sites?.city && mainDoor(map, x, y) ? 'glass' : w.locks?.has(i) ? (map.getBlock(x, y) === B.LOCKED ? 'lock' : 'green') : KIND[w.roof[i] ? w.style?.[i] ?? 0 : map.sites?.mine ? 9 : 0] ?? 'plank';
   return { ew, wide, far, out: roofed(-1) && !roofed(1) ? 1 : -1, kind, street: roofed(-1) !== roofed(1) };
 }
 export function doorPose(w, x, y, plan = doorPlan(w, x, y)) {
@@ -42,7 +43,7 @@ export function doorPose(w, x, y, plan = doorPlan(w, x, y)) {
 }
 const FRAME = {
   plank: ['plank', [0.62, 0.52, 0.44], 0.13], panel: ['fence', [1.05, 1, 0.92], 0.1], panel2: ['fence', [0.72, 0.6, 0.5], 0.1], flush: ['gunmetal', [0.95, 0.98, 1], 0.07], flush2: ['gunmetal', [0.95, 0.9, 0.8], 0.07],
-  steel: ['gunmetal', [0.62, 0.66, 0.64], 0.09], rust: ['rust', [0.8, 0.74, 0.68], 0.08], lock: ['gunmetal', [0.5, 0.54, 0.48], 0.1], green: ['gunmetal', [0.5, 0.54, 0.48], 0.1],
+  steel: ['gunmetal', [0.62, 0.66, 0.64], 0.09], rust: ['rust', [0.8, 0.74, 0.68], 0.08], glass: ['gunmetal', [0.8, 0.82, 0.8], 0.08], lock: ['gunmetal', [0.5, 0.54, 0.48], 0.1], green: ['gunmetal', [0.5, 0.54, 0.48], 0.1],
 };
 export function doorFrame(g, w, x, y, bar, lit) {
   const { ew, wide, far, out, kind } = doorPlan(w, x, y);
@@ -119,6 +120,23 @@ const LEAF = {
   flush2: (...a) => flush(...a, [1.1, 0.8, 0.5]),
   steel: (...a) => steel(...a, 'gunmetal', [0.66, 0.74, 0.72]),
   rust: (...a) => steel(...a, 'rust', [0.95, 0.85, 0.78]),
+  glass(g, W, both, fine) {
+    g.set('gunmetal', [0.1, 0.12, 0.14], 0.95).box(0.03, H0 + 0.05, -T * 0.4, W - 0.03, H1 - 0.03, T * 0.4);
+    g.set('gunmetal', [0.72, 0.74, 0.72], 0.95);
+    g.box(-0.02, H0, -T, 0.055, H1, T, 0.004).box(W - 0.055, H0, -T, W, H1, T, 0.004);
+    for (const [a, b] of [[H0, 0.24], [0.98, 1.05], [H1 - 0.09, H1]]) g.box(0.055, a, -T, W - 0.055, b, T, 0.004);
+    hinges(g, [1, 1, 1]);
+    both((s) => {
+      g.set('gunmetal', [0.95, 0.95, 0.92]);
+      side(g, s, 0.05, 0.05, T, W - 0.05, 0.21, T + 0.004, 0.002);
+      if (fine) {
+        g.set('gunmetal', [0.2, 0.24, 0.27]);
+        for (const [h, w] of [[1.2, 0.08], [1.38, 0.03]]) g.quad(...[[0.07, h], [0.07, h + w * 2], [W - 0.07, h + 0.45 + w * 2], [W - 0.07, h + 0.45]].map(([x, y]) => [x, y, s * T * 0.45]));
+      }
+      g.set('gunmetal', [1.3, 1.2, 0.9]);
+      grip(g, s, W - 0.12, 0.72, 1.42);
+    });
+  },
   green: (...a) => steel(...a, 'green', [0.95, 1, 0.82]),
   lock(g, W, both, fine) {
     LEAF.green(g, W, both, fine);

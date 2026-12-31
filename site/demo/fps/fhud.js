@@ -1,7 +1,8 @@
 
 import { clockReset, extractDefs, extractStatus, timeLeft } from '../../src/sim/raid.js';
 import { BREAKER, breakerHint, sewerPowered } from '../../src/sim/power.js';
-import { inSewer, outsidePos, zoneOf } from '../../src/sim/zones.js';
+import { inSewer, zoneOf } from '../../src/sim/zones.js';
+import { floorOf, streetPos } from './fstack.js';
 import { nextPortal } from '../../src/sim/portals.js';
 import { lightOf } from '../../src/sim/light.js';
 import { EXTRACT_HOLD } from '../../src/data/raid.js';
@@ -45,17 +46,18 @@ export function promptText(t) {
 export function wayTo(w, p, e) {
   const from = zoneOf(w, p.x, p.y);
   const to = zoneOf(w, e.x, e.y);
-  if (from === to) return { x: e.x - p.x, y: e.y - p.y };
-  if (from && to && w.zones[from - 1].building === w.zones[to - 1].building) {
+  const [here, there] = [floorOf(w, p.x, p.y), floorOf(w, e.x, e.y)];
+  if (here && there && here.stack === there.stack && here.f !== there.f) {
     const hop = nextPortal(w, from, to);
     if (hop) return { x: hop.ax - p.x, y: hop.ay - p.y };
   }
-  const a = outsidePos(w, p.x, p.y);
-  const b = outsidePos(w, e.x, e.y);
+  if (from === to) return { x: e.x - p.x, y: e.y - p.y };
+  const a = streetPos(w, p.x, p.y);
+  const b = streetPos(w, e.x, e.y);
   return { x: b.x - a.x, y: b.y - a.y };
 }
 function manholeDist(w, p) {
-  const a = outsidePos(w, p.x, p.y);
+  const a = streetPos(w, p.x, p.y);
   return Math.min(...w.portals.filter((q) => q.kind === 'manhole' && q.zone === 0).map((q) => Math.hypot(q.ax - a.x, q.ay - a.y)));
 }
 export function extractInfo(w, i) {

@@ -7,7 +7,7 @@ export function emitNoise(world, x, y, radius, kind, sourceId, echo = false) {
   if (echo) n.echo = true;
   world.noises.push(n);
   world.events.push({ type: 'noise', noise: n });
-  if (!echo && world.zones?.length) echoNoise(world, n);
+  if (!echo && world.zones?.length) (world.echo ?? echoNoise)(world, n);
   return n;
 }
 export const ECHO = 0.5;
@@ -15,7 +15,7 @@ function closedManhole(world, p) {
   const q = world.portals[p.link];
   return p.kind === 'manhole' && (world.map.getBlock(p.x, p.y) === B.MANHOLE_LOCKED || (q !== undefined && world.map.getBlock(q.x, q.y) === B.MANHOLE_LOCKED));
 }
-function echoNoise(world, n) {
+export function echoNoise(world, n) {
   if (n.zone && world.zones[n.zone - 1]?.building === 'sewer') {
     for (const p of world.portals) {
       if (p.zone !== n.zone || closedManhole(world, p)) continue;

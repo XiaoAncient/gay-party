@@ -17,9 +17,9 @@ export function inSight(w, x, y, yaw, fov) {
 }
 export function rippleOf(w, n, yaw, fov, rand = Math.random) {
   const p = w.player;
-  if (n.me || p.dead || w.safehouse || !canHear(w, { ...n, radius: n.r }, p.x, p.y, playerHearMul(n.kind)) || inSight(w, n.x, n.y, yaw, fov)) return null;
+  if (n.me || p.dead || w.safehouse || !canHear(w, { ...n, radius: n.r }, p.x, p.y, playerHearMul(n.kind)) || (!n.dz && inSight(w, n.x, n.y, yaw, fov))) return null;
   const off = Math.hypot(n.x - p.x, n.y - p.y) * RIPPLE.fuzz;
-  return { x: n.x + (rand() * 2 - 1) * off, y: n.y + (rand() * 2 - 1) * off, kind: n.kind, age: 0, life: n.kind === 'step' ? RIPPLE.step : RIPPLE.life };
+  return { x: n.x + (rand() * 2 - 1) * off, y: n.y + (rand() * 2 - 1) * off, kind: n.kind, dz: n.dz ?? 0, age: 0, life: n.kind === 'step' ? RIPPLE.step : RIPPLE.life };
 }
 export function placeOf(p, r, view) {
   const a = Math.atan2(r.y - p.y, r.x - p.x) - view.yaw;
@@ -27,7 +27,7 @@ export function placeOf(p, r, view) {
   const c = Math.cos(a);
   const f = view.w / 2 / Math.tan((view.fov * Math.PI) / 360);
   const d = Math.max(0.5, Math.hypot(r.x - p.x, r.y - p.y));
-  const up = Math.atan2(RIPPLE.height - p.eye, d) - view.pitch;
+  const up = Math.atan2(RIPPLE.height + (r.dz ?? 0) - p.eye - (p.lift ?? 0), d) - view.pitch;
   const x = view.w / 2 + (s / c) * f;
   const y = view.h / 2 - Math.tan(up) * f;
   if (c > 0.05 && Math.abs(x - view.w / 2) < view.w / 2 - RIPPLE.edge && Math.abs(up) < 1.4) return { x, y: Math.max(RIPPLE.edge, Math.min(view.h - RIPPLE.edge, y)), out: false, a: 0 };

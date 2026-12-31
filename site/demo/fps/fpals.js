@@ -4,6 +4,7 @@ import { downedMateNear } from '../../src/sim/player.js';
 import { PLAYER_COLORS, colorOf } from '../../src/data/players.js';
 import { project } from './fmarks.js';
 import { headOf } from './fray.js';
+import { seenFrom } from './fstack.js';
 const NAME_FAR = 90;
 const make = (cls, text = '') => Object.assign(document.createElement('div'), { className: cls, textContent: text });
 const css = (c) => PLAYER_COLORS[colorOf(c)].css;
@@ -21,7 +22,7 @@ export function helpText(w) {
   return k > 0 ? { text: `正在扶${mate.name}　不要動`, k } : { text: `F　按住 ${Math.round(reviveTime(p))} 秒扶起${mate.name}（站著不動）`, k: 0 };
 }
 export function chaseCam(e, t, yaw, pitch, hit) {
-  const at = { x: e.px + (e.x - e.px) * t, y: e.py + (e.y - e.py) * t, z: (e.downed || e.prone ? 0.5 : 1.5) + (e.hop ?? 0) };
+  const at = { x: e.px + (e.x - e.px) * t, y: e.py + (e.y - e.py) * t, z: (e.downed || e.prone ? 0.5 : 1.5) + (e.hop ?? 0) + (e.lift ?? 0) };
   const c = Math.cos(pitch);
   const d = { x: -Math.cos(yaw) * c, y: -Math.sin(yaw) * c, z: -Math.sin(pitch) + 0.12 };
   const l = Math.hypot(d.x, d.y, d.z);
@@ -63,10 +64,9 @@ export class Pals {
     const here = new Set();
     for (const e of w.pals) {
       if (e.dead || (v.spect && w.watch?.id === e.id)) continue;
-      const x = e.px + (e.x - e.px) * v.alpha;
-      const y = e.py + (e.y - e.py) * v.alpha;
-      const d = Math.hypot(x - v.at.eye[0], y - v.at.eye[2]);
-      const q = project({ x, y, z: (e.downed ? 0.4 : headOf(e).z) + 0.42 }, v.at);
+      const o = seenFrom(w, { x: e.px + (e.x - e.px) * v.alpha, y: e.py + (e.y - e.py) * v.alpha, z: (e.downed ? 0.4 : headOf(e).z) + 0.42 }, v.seat ?? p);
+      const d = Math.hypot(o.x - v.at.eye[0], o.y - v.at.eye[2]);
+      const q = project(o, v.at);
       if (d > NAME_FAR || !q.front || q.x < -80 || q.x > v.at.w + 80 || q.y < -40 || q.y > v.at.h + 40) continue;
       here.add(e.id);
       let tag = this.tags.get(e.id);

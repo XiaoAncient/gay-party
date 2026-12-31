@@ -13,6 +13,35 @@ export const DOORS = {
   open: (88 * Math.PI) / 180, stiff: 13, damp: 0.85, tap: 0.22, hold: 1.1, latch: 0.3, ajar: 0.3, slow: 0.85, back: 1.2,
 };
 export const TREE_H = 7;
+export const STACKS = {
+  tower: {
+    floor: 4.2, door: [[14, 23], [15, 23]], x: 26, edge: 5, dir: -1, run: 3,
+    fix: [
+      { move: [[28, 1, 24, 1], [26, 3, 22, 1], [24, 5, 28, 5]], fill: [[25, 1, 25, 4, '#']] },
+      { fill: [[23, 3, 23, 3, '#'], [24, 1, 25, 4, '#']] },
+      { fill: [[24, 1, 25, 4, '#']] },
+      { move: [[25, 3, 21, 3], [26, 3, 22, 3], [25, 4, 21, 4], [26, 4, 22, 4]], fill: [[25, 1, 25, 4, '#']] },
+    ],
+  },
+  police: {
+    floor: 3.6, door: [[9, 14], [10, 14]], x: 16, edge: 6, dir: -1, run: 4,
+    fix: [{ move: [[17, 1, 13, 1], [15, 4, 13, 4]], fill: [[14, 3, 14, 3, '#'], [15, 1, 15, 4, '#']] }, { fill: [[14, 3, 14, 3, '#'], [15, 1, 15, 4, '#']] }],
+  },
+  mall: {
+    floor: 4.4, door: [[14, 21], [15, 21]], x: 16, edge: 5, dir: -1, run: 3,
+    fix: [{ fill: [[15, 1, 15, 3, '#'], [19, 1, 20, 3, '#']] }, { fill: [[15, 1, 15, 3, '#'], [19, 1, 20, 3, '#']] }],
+  },
+  hospital: {
+    floor: 3.7, door: [[0, 10], [0, 11]], x: 26, edge: 5, dir: -1, run: 3, shut: [[0, 0, 5, 6]],
+    fix: [{ move: [[25, 1, 23, 1], [27, 5, 28, 5]], fill: [[25, 1, 25, 4, '#']] }, { move: [[27, 4, 23, 1]], fill: [[25, 1, 25, 5, '#'], [24, 5, 24, 5, 'D'], [26, 5, 26, 5, '.'], [28, 5, 28, 5, '.']] }],
+  },
+  teaching: {
+    floor: 3.7, door: [[12, 15], [13, 15]], x: 22, edge: 6, dir: -1, run: 4,
+    fix: [0, 1].map(() => ({ move: [[23, 1, 20, 1], [21, 3, 20, 3]], fill: [[21, 1, 21, 5, '#'], [19, 5, 19, 5, 'D']] })),
+  },
+  psych: { floor: 3.7, door: [[11, 0], [12, 0]], x: 20, edge: 4, dir: 1, run: 4, fix: [{}, { fill: [[19, 4, 19, 8, '#']] }] },
+};
+export const CLIMB = { cross: 1.7, faint: 3, trail: 12, near: 7, soon: 16, inner: 20 };
 const TABLE = (z0, z1) => [[z0, z1, true, true, [0, 0.02, 1, 0.98]], ...[[0.02, 0.08], [0.86, 0.08], [0.02, 0.8], [0.86, 0.8]].map(([a, b]) => [0, z0, true, true, [a, b, a + 0.12, b + 0.12]])];
 const box = (h, bullet = true, sight = true, q) => ({ parts: [[0, h, bullet, sight, q]] });
 export const SOLIDS = {
@@ -300,7 +329,7 @@ export const PING_UI = { far: 60, hold: 0.22, dead: 24, max: 3 };
 export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
 export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
 export const NET = {
-  ver: 12,
+  ver: 13,
   port: 8789,
   back: 12,
   delay: 4,

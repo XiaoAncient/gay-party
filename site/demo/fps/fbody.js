@@ -657,7 +657,7 @@ export function drawScav(out, e, t, A = newAnim(e)) {
   }
   const yaw = e.pyaw + Math.atan2(Math.sin(e.yaw - e.pyaw), Math.cos(e.yaw - e.pyaw)) * t;
   const q = livePose(e, A, t);
-  const M = size(facing(x, A.hop ?? 0, y, yaw));
+  const M = size(facing(x, (A.hop ?? 0) + (e.plift ?? 0) + ((e.lift ?? 0) - (e.plift ?? 0)) * t, y, yaw));
   const free = e.kind === 'player' ? handsOf(e, A, M, t) : null;
   const work = free?.k >= 1 ? null : workOf(e, A, t);
   const turn = { old: A.elbow, max: A.elbowT ?? 0, now: {} };

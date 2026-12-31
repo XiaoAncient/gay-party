@@ -127,11 +127,11 @@ const S = {
   whiz: { to: 'id', gun: 'gun', x: 'pos', y: 'pos', z: 'z' },
   impact: { x: 'pos', y: 'pos', z: 'z', d: 'dir', b: 'tile' },
   spot: { id: 'id', kind: 'foe', gun: 'gun', beast: 'b', x: 'pos', y: 'pos' },
-  heard: { id: 'id', kind: 'sound', x: 'pos', y: 'pos', r: 'r', zone: 'zone', echo: 'b' },
-  noise: { id: 'id', kind: 'sound', x: 'pos', y: 'pos', r: 'r', echo: 'b' },
-  step: { id: 'id', x: 'pos', y: 'pos', how: 'how', r: 'r', beast: 'foe', floor: 'tile', bush: 'b', echo: 'b' },
+  heard: { id: 'id', kind: 'sound', x: 'pos', y: 'pos', r: 'r', zone: 'zone', echo: 'b', dz: 'dz' },
+  noise: { id: 'id', kind: 'sound', x: 'pos', y: 'pos', r: 'r', echo: 'b', dz: 'dz' },
+  step: { id: 'id', x: 'pos', y: 'pos', how: 'how', r: 'r', beast: 'foe', floor: 'tile', bush: 'b', echo: 'b', dz: 'dz' },
   portal: { id: 'id', kind: 'way' },
-  door: { id: 'id', x: 'pos', y: 'pos', echo: 'b' },
+  door: { id: 'id', x: 'pos', y: 'pos', echo: 'b', dz: 'dz' },
   ease: { id: 'id', x: 'pos', y: 'pos', on: 'b' },
   reload: { id: 'id', gun: 'gun!', x: 'pos', y: 'pos', n: 'shells', dur: 'dur', empty: 'b', press: 'b' },
   round: { id: 'id', gun: 'gun!', x: 'pos', y: 'pos', back: 'b' },
@@ -145,6 +145,7 @@ function field(kind, v, size) {
     case 'id': return Number.isInteger(v) ? v : -1;
     case 'pos': return typeof v === 'number' && Number.isFinite(v) && v >= -2 && v <= size + 2 ? v : undefined;
     case 'z': return num(v, -1, 40, 1);
+    case 'dz': return num(v, -20, 20);
     case 'ang': return num(v, -100, 100);
     case 'b': return v === true;
     case 'gun': return typeof v === 'string' && Object.hasOwn(WEAPONS, v) ? v : null;

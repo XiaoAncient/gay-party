@@ -67,7 +67,7 @@ export class Marks extends Pings {
       return [k, g];
     });
   }
-  show(p, v, hold, dt) {
+  show(p, v, hold, dt, from = (q) => q) {
     super.update(dt);
     this.wheel.style.display = hold?.open ? '' : 'none';
     if (hold?.open) {
@@ -87,8 +87,9 @@ export class Marks extends Pings {
         this.els.set(q, g);
       }
       const [stick, tip, plate, text] = g.children;
-      const dist = Math.round(Math.hypot(q.x - p.x, q.y - p.y));
-      const at = project({ x: q.x, y: q.y, z: 0.1 }, v);
+      const o = from({ x: q.x, y: q.y, z: 0.1 });
+      const dist = Math.round(Math.hypot(o.x - p.x, o.y - p.y));
+      const at = project(o, v);
       const edge = edgeOf(at, v, 44);
       const seen = !edge;
       const { x, y } = edge ?? at;
@@ -133,12 +134,12 @@ export class Numbers {
     this.list.push({ id: e.id, x: e.x, y: e.y, z: e.z + 0.25, off: (Math.random() - 0.5) * 30, dmg: e.dmg, head, crit: Boolean(e.crit), bounced: Boolean(e.bounced), age: 0, life: e.crit ? NUMBERS.crit : NUMBERS.life });
     if (this.list.length > NUMBERS.max) this.list.shift();
   }
-  show(v, dt) {
+  show(v, dt, from = (q) => q) {
     for (const n of this.list) n.age += dt;
     this.list = this.list.filter((n) => n.age < n.life);
     this.pool.forEach((el, i) => {
       const n = this.list[i];
-      const at = n && project(n, v);
+      const at = n && project(from(n), v);
       const on = Boolean(at?.front);
       if (el.on !== on) el.style.display = (el.on = on) ? '' : 'none';
       if (!on) return;

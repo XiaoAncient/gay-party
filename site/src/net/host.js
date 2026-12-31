@@ -694,7 +694,7 @@ export class GameHost {
     const cx = view ? view.x : 0;
     const cy = view ? view.y : 0;
     const vz = view ? zoneOf(world, cx, cy) : 0;
-    const near = (x, y, r) => Math.hypot(x - cx, y - cy) <= r && (!world.zoneGrid || zoneOf(world, x, y) === vz);
+    const near = (x, y, r) => (Math.hypot(x - cx, y - cy) <= r && (!world.zoneGrid || zoneOf(world, x, y) === vz)) || Boolean(view && world.linked?.(view, x, y, r));
     this.day = trainDay(world);
     const ents = [];
     const shown = new Set();
