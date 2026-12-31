@@ -1,0 +1,352 @@
+
+import { at, drawGun, facing, gunModel, joint, key, leftHand, rightHand } from './fmodel.js';
+import { hasHat, outfitOf } from './fsoldier.js';
+import { BEASTS } from './fbeast.js';
+import { MOVES, SHAPES } from './fdata.js';
+import { norm } from './fshape.js';
+import { blendM, inside, relative } from './fgore.js';
+const RAD = Math.PI / 180;
+const HIP = 0.82;
+const THIGH = 0.42;
+const STAND = [HIP, 0, 0, 0, 0, 0, 0, -10, 20, -10, 0, 0, 0];
+const KNEEL = [0.45, 0.05, -12, 6, -84, -4, -88, -75, 10, -70, 10, -30, 0];
+const FACE_DOWN = [0.14, 0.3, -88, -92, -90, -86, -90, 86, 35, -92, 20, -8, 0];
+export const PRONE = [0.15, -0.72, -84, -91, -90, -90, -90, 74, 0, 74, 0, 62, 0, -12, 12];
+const DROP = [0.46, -0.16, -34, 28, -62, -14, -84, 24, 0, 24, 0, 24, 0, 2, -4];
+const LIMP = [0.14, -0.72, -88, -92, -90, -89, -90, 74, 34, 62, 26, -10, 0];
+const ON_BACK = [0.15, -0.55, 80, 91, 89, 122, 48, 5, 80, -40, 75, 6, 0];
+export const DEATHS = {
+  crumple: [[0, STAND], [0.07, [0.8, -0.02, 6, 4, -6, 2, -4, -30, 15, -30, 10, 28, 2]], [0.3, [0.52, 0.08, -8, 38, -52, 30, -58, -80, 8, -85, 8, -25, 5]], [0.42, KNEEL], [0.8, FACE_DOWN], [0.88, [0.16, 0.3, -85, -91, -88, -86, -90, 84, 35, -92, 20, -4, 0]], [0.98, FACE_DOWN]],
+  sitback: [[0, STAND], [0.06, [0.8, -0.04, 10, 2, -4, 4, -6, -20, 15, -25, 10, 35, 0]], [0.34, [0.42, -0.2, 22, 62, -45, 55, -50, -40, 25, -50, 20, 20, 4]], [0.5, [0.17, -0.38, 38, 86, 40, 118, 15, -35, 50, -45, 40, 12, 4]], [0.78, ON_BACK], [0.86, [0.16, -0.55, 76, 92, 86, 121, 47, 8, 78, -38, 74, 0, 0]], [0.96, ON_BACK]],
+  back: [[0, STAND], [0.12, [0.8, -0.08, 14, 8, 2, -14, -20, 20, 35, 15, 25, -18, 3]], [0.34, [0.74, -0.3, 26, 40, 5, -22, -48, 35, 50, 30, 45, -10, 6]], [0.72, [0.2, -0.6, 74, 84, 70, 112, 40, 40, 70, 20, 70, 10, 3]], [0.8, [0.18, -0.6, 72, 90, 82, 120, 46, 12, 80, -30, 74, 14, 0]], [0.95, [0.15, -0.6, 80, 91, 89, 122, 48, 5, 80, -40, 75, 6, 0]]],
+  front: [[0, STAND], [0.12, [0.8, 0.08, 10, -10, -25, 14, 0, 10, 40, 5, 30, 25, 0]], [0.36, [0.6, 0.35, -38, 30, -42, -20, -70, 30, 25, 20, 25, 10, 4]], [0.68, [0.16, 0.6, -86, -88, -86, -94, -90, 86, 25, 78, 40, 4, 0]], [0.76, [0.18, 0.62, -83, -87, -80, -92, -84, 86, 25, 84, 40, -2, 0]], [0.88, [0.14, 0.62, -88, -91, -90, -87, -90, 88, 28, 86, 45, -6, 0]]],
+  spin: [[0, STAND], [0.2, [0.79, 0, 6, 14, -10, -16, -24, 10, 60, 25, 55, 10, 10]], [0.5, [0.6, 0.12, -22, 34, -38, -12, -66, 5, 55, 10, 50, -10, 12]], [0.86, [0.14, 0.42, -86, -90, -88, -92, -90, 82, 70, -92, 25, -8, 0]], [0.94, [0.16, 0.42, -84, -89, -84, -90, -86, 80, 70, -92, 25, -4, 0]], [1.04, [0.14, 0.42, -88, -91, -90, -87, -90, 82, 70, -92, 25, -8, 0]]],
+  thrown: [[0, STAND], [0.08, [0.84, -0.15, 20, 20, 10, 10, -5, 35, 40, 35, 35, -35, 0]], [0.3, [0.62, -0.75, 55, 75, 55, 60, 30, 60, 55, 55, 55, -25, 4]], [0.48, [0.17, -1.15, 82, 105, 92, 112, 80, 70, 65, 60, 65, 12, 2]], [0.6, [0.2, -1.25, 76, 96, 92, 118, 60, 40, 75, 10, 75, -5, 0]], [0.78, [0.15, -1.3, 80, 91, 89, 114, 58, 20, 82, -20, 78, 6, 0]]],
+  stumble: [[0, STAND], [0.14, [0.72, 0.35, -28, 38, -30, -30, -75, 25, 20, 10, 20, 15, 0]], [0.42, [0.32, 0.95, -66, -35, -80, -60, -95, 60, 20, 45, 20, 20, 5]], [0.6, [0.15, 1.35, -87, -88, -84, -96, -92, 88, 20, 80, 30, 8, 0]], [0.95, [0.14, 1.65, -88, -91, -90, -87, -90, 88, 22, 84, 34, -8, 0]]],
+  slow: [[0, STAND], [0.2, [0.76, -0.05, -24, 18, -24, 12, -28, -55, -25, -60, -20, -12, 0]], [0.65, [0.47, 0.02, -26, 8, -82, 0, -86, -58, -30, -60, -25, -20, 0]], [1.15, [0.45, 0.04, -34, 6, -84, -2, -88, -60, -30, -62, -25, -32, 3]], [1.6, FACE_DOWN], [1.68, [0.16, 0.3, -86, -91, -88, -86, -90, 84, 35, -92, 20, -4, 0]], [1.78, FACE_DOWN]],
+  lying: [[0, PRONE.slice(0, 13)], [0.07, [0.17, -0.74, -73, -90, -84, -92, -88, 66, 6, 66, 6, 40, 3]], [0.34, LIMP], [0.42, [0.15, -0.72, -86, -91, -88, -89, -90, 73, 33, 62, 25, -4, 0]], [0.55, LIMP]],
+  slump: [[0, STAND], [0.3, [0.5, 0, -6, 60, -48, 52, -54, -70, 15, -75, 12, -20, 3]], [0.6, [0.15, 0, -4, 88, 84, 96, 78, -70, 25, -72, 22, -30, 4]], [0.9, [0.14, 0, -14, 91, 89, 96, 80, -68, 25, -70, 22, -48, 6]]],
+};
+export const DEATH_TIME = (type) => DEATHS[type].at(-1)[0];
+export function glide(k, t) {
+  if (t <= k[0][0]) return [...k[0][1]];
+  if (t >= k.at(-1)[0]) return [...k.at(-1)[1]];
+  let i = 1;
+  while (t > k[i][0]) i++;
+  const rise = (n, j) => (k[n][1][j] - k[n - 1][1][j]) / (k[n][0] - k[n - 1][0]);
+  const slope = (n, j) => {
+    if (n <= 0 || n >= k.length - 1) return 0;
+    const [a, b] = [rise(n, j), rise(n + 1, j)];
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  };
+  const [t0, a] = k[i - 1];
+  const [t1, b] = k[i];
+  const h = t1 - t0;
+  const q = (t - t0) / h;
+  const q2 = q * q;
+  const q3 = q2 * q;
+  return a.map((v, j) => (2 * q3 - 3 * q2 + 1) * v + (q3 - 2 * q2 + q) * h * slope(i - 1, j) + (3 * q2 - 2 * q3) * b[j] + (q3 - q2) * h * slope(i, j));
+}
+export function deathYaw(d, t) {
+  const turn = Math.atan2(Math.sin(d.yaw - d.from), Math.cos(d.yaw - d.from)) + (d.type === 'spin' ? Math.PI * d.side : 0);
+  return d.from + key([[0, 0], [d.type === 'spin' ? 0.5 : 0.3, turn]], t);
+}
+function legDepth(q) {
+  let low = 0;
+  for (const i of [3, 5]) {
+    const knee = THIGH * Math.cos(q[i] * RAD);
+    const a = q[i + 1] * RAD;
+    const sole = 0.4 * Math.cos(a) + Math.max(-0.15 * Math.sin(a), 0.09 * Math.sin(a));
+    low = Math.max(low, knee + sole, knee + 0.07);
+  }
+  return low;
+}
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const move = (a, d, k) => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
+function toward(o, dir, up) {
+  const f = norm(dir);
+  const r = norm(cross(f, up));
+  return { o, r, u: cross(r, f), f };
+}
+const UPPER = 0.26;
+const LOWER = 0.225;
+function arm(S, W, pole) {
+  let d = sub(W, S);
+  let l = Math.hypot(...d);
+  d = d.map((v) => v / l);
+  l = Math.min(l, (UPPER + LOWER) * 0.995);
+  const x = (UPPER * UPPER - LOWER * LOWER + l * l) / (2 * l);
+  const h = Math.sqrt(Math.max(0, UPPER * UPPER - x * x));
+  const side = norm(cross(cross(d, pole), d));
+  const E = move(move(S, d, x), side, h);
+  const end = move(S, d, l);
+  const up = side.map((v) => -v);
+  return [toward(S, sub(E, S), up), toward(E, sub(end, E), up)];
+}
+const four = (e) => (e.beast && SHAPES[e.type]?.four ? BEASTS[e.type] : null);
+export const newAnim = (e) => (four(e) ? four(e)[0]() : { fwd: 0, lat: 0, up: aimUp(e), upV: 0, ready: e.hot ? 1 : 0, pit: 0, pitV: 0, rol: 0, rolV: 0, kick: 0, kickV: 0, hitN: e.hitN ?? 0, shotN: e.shotN ?? 0, breath: (e.id ?? 0) * 1.7, hat: hasHat(e), last: null });
+const aimUp = (e) => (e.hot ? 0 : -43);
+export function springTo(A, k, to, w, damp, dt) {
+  const v = `${k}V`;
+  for (let left = dt; left > 1e-6; left -= 1 / 120) {
+    const h = Math.min(left, 1 / 120);
+    A[v] += (-w * w * (A[k] - to) - 2 * damp * w * A[v]) * h;
+    A[k] += A[v] * h;
+  }
+}
+export function animate(A, e, dt) {
+  if (e.dead || dt <= 0) return A;
+  if (four(e)) return four(e)[1](A, e, dt, springTo);
+  const vx = (e.x - e.px) * 60;
+  const vy = (e.y - e.py) * 60;
+  const c = Math.cos(e.yaw);
+  const s = Math.sin(e.yaw);
+  const k = 1 - Math.exp(-9 * dt);
+  A.fwd += (vx * c + vy * s - A.fwd) * k;
+  A.lat += (-vx * s + vy * c - A.lat) * k;
+  A.ready += ((e.hot ? 1 : 0) - A.ready) * k;
+  A.breath += dt * 1.8;
+  const go = dt / MOVES.proneTime;
+  A.lie = Math.max(0, Math.min(1, (A.lie ?? (e.down ? 1 : 0)) + (e.down ? go : -go)));
+  A.lean = (A.lean ?? 0) + ((e.leanOff ?? 0) - (A.lean ?? 0)) * (1 - Math.exp(-22 * dt));
+  if (e.kind === 'player') {
+    A.duck = (A.duck ?? 0) + ((e.crouching && !e.down ? 1 : 0) - (A.duck ?? 0)) * (1 - Math.exp(-12 * dt));
+    A.hop = (A.hop ?? 0) + ((e.hop ?? 0) - (A.hop ?? 0)) * (1 - Math.exp(-28 * dt));
+  }
+  springTo(A, 'up', aimUp(e), 9, 0.85, dt);
+  if (A.hitN !== e.hitN) {
+    A.hitN = e.hitN;
+    const a = e.hitDir - e.yaw;
+    A.pitV -= Math.cos(a) * 190 * e.hitPow;
+    A.rolV += Math.sin(a) * 150 * e.hitPow;
+  }
+  springTo(A, 'pit', 0, 13, 0.5, dt);
+  springTo(A, 'rol', 0, 13, 0.5, dt);
+  if (A.shotN !== e.shotN) {
+    A.shotN = e.shotN;
+    A.kickV += 95;
+  }
+  springTo(A, 'kick', 0, 22, 0.8, dt);
+  return A;
+}
+const cap1 = (v) => Math.max(-1, Math.min(1, v));
+export function livePose(e, A, t = 1) {
+  const go = Math.hypot(A.fwd, A.lat);
+  const amp = Math.min(1, go / 2);
+  const f = cap1(A.fwd / 2) * (1 + 0.2 * Math.max(0, Math.min(1, go / 2 - 1)));
+  const l = cap1(A.lat / 2);
+  const ph = (e.pwalk + (e.walk - e.pwalk) * t) * 3.2;
+  const s = Math.sin(ph);
+  const c = Math.cos(ph);
+  const bend = (v) => -((Math.max(0, v) ** 1.5) * (34 + 16 * Math.abs(f)) * amp);
+  const stand = 9 * A.ready * (1 - amp * 0.5) + 4 * amp;
+  const lean = -4.5 * f * amp - 2.5 * A.ready;
+  const breath = Math.sin(A.breath) * (1 - amp);
+  const pit = lean + A.pit + breath * 0.5;
+  const q = [0, 0, pit, s * 32 * f + stand, s * 32 * f - stand + bend(c), -s * 32 * f + stand, -s * 32 * f - stand + bend(-c),
+    A.up - 10 + A.kick * 0.5 - lean + breath * 0.7, 0, A.up - 10 + A.kick * 0.5 - lean + breath * 0.7, 0, -pit * 0.7, A.rol - l * 3 * amp, s * 15 * l + 3 * A.ready, -s * 15 * l - 3 * A.ready];
+  if (e.beast) claw(e, A, t, q);
+  if (e.kind === 'merchant') {
+    q[7] = q[9] = -52 + breath;
+    q[8] = q[10] = -9;
+    q[11] = 2;
+  }
+  if (A.lean) {
+    const a = (A.lean / MOVES.lean) * LEAN;
+    q[12] += a;
+    q[13] -= a;
+    q[14] -= a;
+  }
+  if (A.duck) CROUCH.forEach((v, i) => (q[i] += v * A.duck));
+  q[0] = legDepth(q);
+  if (!A.lie) return q;
+  const k = A.lie;
+  const low = PRONE.map((v, i) => v + ((i === 2 ? A.pit * 0.3 + breath * 0.4 : i === 7 || i === 9 ? A.kick * 0.35 - breath * 0.4 : 0)));
+  const p = glide([[0, q], [0.45, DROP], [1, low]], k);
+  p[0] = Math.max(p[0], legDepth(p));
+  return p;
+}
+const CROUCH = [0, -0.06, -12, 74, -22, 22, -72, 6, 0, 6, 0, 8];
+const LEAN = 30;
+export const strikeAt = (e, t) => (e.lunge === undefined || e.lunge === null ? null : e.lunge + t / 60);
+function claw(e, A, t, q) {
+  const s = strikeAt(e, t);
+  const hit = s === null ? 0 : key([[0, 0], [0.2, -1], [0.36, 1], [0.8, 0]], s);
+  const sway = Math.sin(A.breath * 0.9);
+  const r = A.ready;
+  const tall = e.type === 'mistman';
+  const style = CLAW[e.type];
+  q[2] += (tall ? -17 : -11) - 6 * r + sway * 2 - Math.max(0, hit) * 22 + Math.max(0, -hit) * 10;
+  q[7] = -78 + r * (tall ? 48 : 70) + sway * 5 + hit * -26 + Math.max(0, -hit) * 40;
+  q[9] = -76 + r * (tall ? 42 : 62) - sway * 6 + hit * -30 + Math.max(0, -hit) * 34;
+  q[8] = 12 + 8 * r;
+  q[10] = 10 + 12 * r;
+  q[11] = -q[2] * 0.75 + 4 + sway * 3;
+  q[12] += sway * 3;
+  if (!style) return;
+  const go = Math.min(1, Math.hypot(A.fwd, A.lat) / 2);
+  for (const [i, v] of Object.entries(style.calm)) q[i] += v;
+  for (const [i, v] of Object.entries(style.hot)) q[i] += v * r;
+  if (style.sniff) {
+    q[11] += Math.sin(A.breath * 2.3) * style.sniff * (1 - go);
+    q[12] += Math.sin(A.breath * 1.3) * style.sniff * 0.6 * (1 - go);
+  }
+  if (e.type === 'director' && hit) q[7] += 40 * Math.abs(hit);
+  const phase = e.charge?.phase;
+  const to = (k, v, w) => (A[k] = (A[k] ?? 0) + (v - (A[k] ?? 0)) * w);
+  to('coil', phase === 'windup' ? 1 : 0, phase === 'windup' ? 0.25 : 0.4);
+  to('leap', phase === 'run' ? 1 : 0, 0.4);
+  to('daze', phase === 'stun' ? 1 : 0, 0.15);
+  if (A.coil > 0.01) COIL.forEach((v, i) => (q[i] += v * A.coil));
+  if (A.leap > 0.01) LEAP.forEach((v, i) => (q[i] += (v - q[i]) * A.leap));
+  if (A.daze > 0.01) DAZE.forEach((v, i) => (q[i] += (v + (i === 12 || i === 11 ? Math.sin(A.breath * 6) * 9 : 0)) * A.daze));
+}
+const CLAW = {
+  director: { calm: { 7: -4, 9: 8, 10: 8 }, hot: { 2: -4, 7: -36, 8: 14, 9: 26 }, sniff: 0 },
+  patient: { calm: { 2: -5, 12: 4 }, hot: { 7: 6, 9: 10, 8: 8, 10: 6 }, sniff: 5 },
+  sewerhunter: { calm: { 2: -14, 3: 16, 4: -14, 5: 16, 6: -14, 7: 22, 9: 26, 11: 8 }, hot: { 2: -10, 3: 8, 5: 8, 4: -8, 6: -8, 7: -18, 9: -22, 8: 14, 10: 14 }, sniff: 11 },
+  sewerpouncer: { calm: { 2: -21, 3: 32, 4: -34, 5: 32, 6: -34, 7: 30, 9: 30, 11: 14 }, hot: { 2: -8, 7: -20, 9: -20, 8: 10, 10: 10 }, sniff: 8 },
+  sewerlurker: { calm: { 2: 6, 8: 10, 10: 10, 11: -6 }, hot: { 2: -8, 8: 8, 10: 8, 7: -8, 9: -8 }, sniff: 6 },
+};
+const COIL = [0, -0.05, -20, 34, -40, 34, -40, -34, 14, -34, 14, 26, 0];
+const LEAP = [0, 0.1, -52, -22, -40, -34, -56, 62, 12, 62, 12, 44, 0];
+const DAZE = [0, 0, -16, 14, -22, 6, -16, -40, 6, -40, 6, -16, 0];
+function drawBody(out, M, q, side, { man, tool, arms, reload, gun, back = 0, lie = 0, hat = true, gone = [], last = null, k = 1 }) {
+  const bones = {};
+  const off = (n) => gone.includes(n);
+  const put = (tag, name, J) => {
+    bones[tag] = J;
+    out.add(`${man}.${name}`, J, 1, tag);
+  };
+  const stump = (tag, o, a, b, r) => {
+    const J = { o, r: cross(a, b).map((v) => v * r), u: b.map((v) => v * r), f: a.map((v) => v * r) };
+    bones[`cut.${tag}`] = J;
+    out.add('gore.cut', J, 1, `cut.${tag}`);
+  };
+  const neg = (v) => v.map((n) => -n);
+  const R = joint(M, 0, Math.max(q[0], legDepth(q)), q[1], 0, 0, q[12] * RAD * side);
+  for (const s of [-1, 1]) {
+    const n = s < 0 ? 'L' : 'R';
+    const i = s * side < 0 ? 3 : 5;
+    const T = joint(R, s * 0.1, 0, 0, q[i] * RAD, 0, (q[s < 0 ? 13 : 14] ?? 0) * RAD);
+    if (off(`thigh${n}`)) {
+      stump(`thigh${n}`, at(T, 0, -0.03, 0), neg(T.u), T.f, 0.09);
+      continue;
+    }
+    put(`thigh${n}`, 'thigh', T);
+    const S = joint(T, 0, -THIGH, 0, (q[i + 1] - q[i]) * RAD);
+    if (off(`shin${n}`)) stump(`shin${n}`, at(T, 0, -0.435, 0.004), neg(T.u), T.f, 0.072);
+    else put(`shin${n}`, 'shin', S);
+  }
+  const B = joint(R, 0, -0.02, 0, q[2] * RAD);
+  const C = joint(B, 0, 0, 0, 0, 0.42 * (arms ? 1 - k : 1));
+  put('torso', 'torso', C);
+  const N = joint(B, 0, 0.66, 0, q[11] * RAD);
+  if (off('head')) stump('head', at(N, 0, 0.0, 0.004), N.u, neg(N.f), 0.062);
+  else {
+    const e = arms ? k : 0;
+    const H = joint(N, 0, 0.16, 0, 0, 0.08 * e, 0.1 * e);
+    put('head', 'head', H);
+    if (hat) put('hat', 'hat', H);
+  }
+  bones.body = B;
+  if (arms) {
+    for (const s of [-1, 1]) {
+      const n = s < 0 ? 'L' : 'R';
+      const i = s * side < 0 ? 7 : 9;
+      let U = joint(B, s * 0.21, 0.585, 0, q[i] * RAD, q[i + 1] * RAD * s);
+      if (last) U = blendM(inside(B, last[`upper${n}`]), U, k);
+      if (off(`upper${n}`)) {
+        stump(`upper${n}`, at(B, s * 0.175, 0.56, 0), B.r.map((v) => v * s), B.u, 0.068);
+        continue;
+      }
+      put(`upper${n}`, 'upper', U);
+      let L = joint(U, 0, 0, UPPER, -12 * RAD);
+      if (last) L = { ...blendM(inside(B, last[`lower${n}`]), L, k), o: L.o };
+      if (off(`lower${n}`)) {
+        stump(`lower${n}`, at(U, 0, 0, 0.275), U.f, U.u, 0.053);
+        continue;
+      }
+      put(`lower${n}`, 'lower', L);
+      if (tool && s > 0) {
+        put(`hand${n}`, 'hand', joint(L, 0, 0, LOWER));
+        out.add(`${man}.tool`, joint(L, 0, 0, LOWER, -55 * RAD), 1, `hand${n}`);
+      } else put(`hand${n}`, 'open', joint(L, 0, 0, LOWER));
+    }
+    return bones;
+  }
+  const A = joint(B, 0.085, 0.585, 0.02, (q[9] + 10) * RAD);
+  const G = joint(A, 0, 0, 0.27 - back, reload * 0.35, 0, -reload * 0.5);
+  const g = gunModel(gun);
+  const fore = [g.fore[0] - reload * 0.05, g.fore[1] - reload * 0.26, Math.min(0.26, g.fore[2]) * (1 - reload * 0.6)];
+  const down = lie ? norm(neg(B.u).map((v, i) => v * (1 - lie) + (i === 1 ? -1.4 : 0) * lie)) : neg(B.u);
+  const limb = (n, S, W, pole) => {
+    const [U, L] = arm(S, W, pole);
+    put(`upper${n}`, 'upper', U);
+    put(`lower${n}`, 'lower', L);
+    bones[`hand${n}`] = joint(L, 0, 0, LOWER);
+  };
+  limb('R', at(C, 0.2, 0.585, 0), at(G, g.grip[0] + 0.03, g.grip[1] - 0.005, g.grip[2] - 0.05), norm(move(down, B.r, 0.55)));
+  limb('L', at(C, -0.2, 0.585, 0), at(G, fore[0] - 0.02, fore[1] - 0.045, fore[2] - 0.05), norm(move(down, B.r, -0.35)));
+  rightHand(out, G, g.grip);
+  leftHand(out, G, fore, g.fore[2] < 0.1 ? 1 - Math.min(1, reload * 4) : 0);
+  bones.gun = G;
+  return bones;
+}
+export function drawScav(out, e, t, A = newAnim(e)) {
+  if (four(e)) return four(e)[2](out, e, t, A, strikeAt(e, t));
+  const look = { man: `man.${outfitOf(e)}`, tool: e.type === 'director', gun: e.gun?.id, hat: A.hat };
+  const size = (M) => {
+    const k = (e.beast && SHAPES[e.type]?.scale) || 1;
+    return k === 1 ? M : { o: M.o, r: M.r.map((v) => v * k), u: M.u.map((v) => v * k), f: M.f.map((v) => v * k) };
+  };
+  const back = e.back ? (e.pback ?? 0) + (e.back - (e.pback ?? 0)) * t : 0;
+  const x = e.px + (e.x - e.px) * t - Math.cos(e.yaw) * back;
+  const y = e.py + (e.y - e.py) * t - Math.sin(e.yaw) * back;
+  if (e.dead) {
+    const T = Math.max(0, e.deadT + (t - 1) / 60);
+    const d = e.death;
+    const M = size(facing(x, 0, y, deathYaw(d, T)));
+    const q = glide(DEATHS[d.type], T);
+    const ease = (n) => {
+      const v = Math.min(1, T / n);
+      return v * v * (3 - 2 * v);
+    };
+    const { last } = A;
+    if (last && T < 0.3) {
+      const from = last.q;
+      const was = d.side > 0 ? from : [...from.slice(0, 3), from[5], from[6], from[3], from[4], ...from.slice(7)];
+      const k = 1 - ease(0.3);
+      for (let i = 0; i < 7; i++) q[i] += (was[i] - DEATHS[d.type][0][1][i]) * k;
+      const start = DEATHS[d.type][0][1];
+      q[11] += (was[11] - start[11]) * k;
+      q[12] += (was[12] * d.side - start[12]) * k;
+      q[13] = from[13] * k;
+      q[14] = from[14] * k;
+    }
+    const bones = drawBody(out, M, q, d.side, { ...look, arms: true, gone: d.gone, last, k: ease(0.26) });
+    if (!e.gun) return bones;
+    const F = facing(x, key(d.type === 'lying' ? [[0, 0.3], [0.3, 0.05]] : [[0, 1.3], [0.2, 1.05], [0.5, 0.05]], T), y, d.from + d.side * 0.6);
+    let G = joint(F, 0.15 + 0.4 * ease(0.5), 0, 0.35 + 0.25 * ease(0.5), key([[0, 0], [0.25, -0.7], [0.5, 0]], T), ease(0.5), key([[0, 0], [0.5, Math.PI / 2]], T));
+    if (last?.gun) G = blendM(inside(facing(x, 0, y, d.from), last.gun), G, ease(0.34));
+    drawGun(out, G, e.gun.id);
+    return bones;
+  }
+  const yaw = e.pyaw + Math.atan2(Math.sin(e.yaw - e.pyaw), Math.cos(e.yaw - e.pyaw)) * t;
+  const q = livePose(e, A, t);
+  const T = e.reloadT + (1 - t) / 60;
+  const r = e.reloadT > 0 ? key([[0, 0], [0.4, 1]], Math.min(T, e.reloadDur - T)) * (0.78 + 0.22 * Math.sin(T * 9)) : 0;
+  const M = size(facing(x, A.hop ?? 0, y, yaw));
+  if (!e.gun) {
+    const bones = drawBody(out, M, q, 1, { ...look, arms: true });
+    A.last = { q, gun: null };
+    for (const n of ['upperL', 'upperR', 'lowerL', 'lowerR']) A.last[n] = relative(bones.body, bones[n]);
+    return bones;
+  }
+  const bones = drawBody(out, M, q, 1, { ...look, arms: false, reload: r, back: A.kick * 0.006, lie: A.lie ?? 0 });
+  A.last = { q, gun: relative(M, bones.gun) };
+  for (const n of ['upperL', 'upperR', 'lowerL', 'lowerR']) A.last[n] = relative(bones.body, bones[n]);
+  drawGun(out, bones.gun, e.gun.id);
+  return bones;
+}

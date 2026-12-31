@@ -1,0 +1,9 @@
+// 網頁版用的（tools/webdemo.mjs 做的）
+export const TM = {"waves":3,"diff":[2,3,4],"count":[8,10,12],"start":30,"crouch":2.8,"bleed":{"secs":5,"rate":1},"arrive":16,"per":0.25,"first":10,"break":15,"reviveHp":0.2,"wood":10,"bleedFloor":10,"zombieDmg":0.2,"minPlayers":2,"maxPlayers":5};
+export const TGUN = {"oneShot":{"pistol_old":[0.12,0.2],"pistol_service":[0.15,0.25],"pistol_silenced":[0.2,0.3],"smg_worn":[0.05,0.08],"zw_nail":[0.05,0.08],"rifle_556":[0.08,0.12],"train_lever":[0.4,0.6],"crossbow":[0.35,0.5],"train_xbow":[0.35,0.5]},"shotgun":{"near":3,"chance":[0.3,0.08]},"other":[0.1,0.15],"tough":["armored","tank"],"toughMul":3};
+export const THUMAN = {"dmg":0.5,"per":1,"max":6,"far":14,"hunt":2,"give":150,"groups":{"bandit":{"type":"tbandit","n":4,"name":"搶匪"},"caravan":{"type":"tmerc","n":3,"name":"商隊護衛"},"cult":{"type":"tcult","n":4,"name":"霧之教徒"},"crew":{"type":"tcrew","n":4,"name":"別的車隊"}},"loot":{"tbandit":{"ammo":[10,20],"count":[1,2],"table":[["train_coal",25],["train_parts",25],["med_bandage",20],["loot_cloth",15],["throw_frag",10],["med_firstaid",5]]},"tmerc":{"ammo":[15,30],"count":[2,3],"table":[["train_parts",25],["med_bandage",20],["med_firstaid",15],["train_tammo",15],["throw_frag",15],["train_coal",10]]},"tcult":{"ammo":[8,16],"count":[1,2],"table":[["med_bandage",30],["loot_cloth",25],["train_coal",20],["throw_frag",15],["med_firstaid",10]]},"tcrew":{"ammo":[12,24],"count":[1,3],"table":[["train_coal",30],["train_parts",25],["train_tammo",15],["med_bandage",15],["throw_frag",10],["med_firstaid",5]]}}};
+export const TBOLT = {"box":15,"cap":30,"life":300,"max":30};
+export const TRAIN_MAP_W = 64;
+export const TRAIN_MAP_H = 44;
+export const TRAIN_DESC = {"loot_cloth":"洗過、曬乾的棉布。車上的工作台用兩塊做一個簡易繃帶（掛了醫療車廂只要一塊）。櫃子、木箱有，商人也有賣，打死殭屍偶爾掉。"};
+export const TVAL = {"loot_coins":[2,25],"loot_cigs":[3,25],"loot_lighter":[4,18],"loot_liquor":[8,10],"loot_spoon":[9,9],"loot_pocketwatch":[14,7],"loot_ring":[24,4],"loot_goldbar":[40,2]};

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第一人稱原型</title>
+<meta name="claude:search" content="第一人稱搜打撤遊戲原型，漫畫墨線畫風的夜間林場、礦場和市區，單人。從安全屋出發，搜箱子、和敵人交戰，走到撤離點把東西帶回倉庫，再跟商人買賣、升級、改槍，會自動存檔。用鍵盤滑鼠玩，可以調靈敏度、視角。First-person extraction shooter, FPS game prototype.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="demo/fps.css">
+<link rel="stylesheet" href="demo/fps/bag.css">
+<link rel="stylesheet" href="demo/fps/shop.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="scope" hidden></div>
+<div id="hurt"></div>
+<div id="crit" hidden></div>
+<div id="blind"></div>
+<div id="hud">
+  <div id="compass"></div>
+  <div id="deg"></div>
+  <div id="place"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="dot"></div>
+  <div id="mark"></div>
+  <div id="numbers"></div>
+  <svg id="pings" aria-hidden="true"></svg>
+  <svg id="wheel" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+  <svg id="ripples" aria-hidden="true"></svg>
+  <svg id="watch" viewBox="-200 -200 400 400" aria-hidden="true"></svg>
+  <div id="arrow" hidden></div>
+  <div id="raid"><canvas id="map" width="110" height="110"></canvas><div id="time"></div><div id="exits"></div><div id="cash" hidden></div></div>
+  <div id="range"></div>
+  <div id="feed"></div>
+  <div id="toast"></div>
+  <div id="hint"></div>
+  <div id="job" hidden><span id="jobname"></span><div class="bar"><i id="jobbar"></i></div></div>
+  <div id="subs"></div>
+  <div id="life"><div id="stimgood"></div><div id="stimbad"></div><div id="ill"></div><div id="worn"></div><b id="hp"></b><span id="pose"></span><div class="bar"><i id="hpbar"></i></div><div class="bar thin"><i id="stbar"></i></div></div>
+  <div id="quick"></div>
+  <div id="ammo"><span id="gun"></span><div id="rounds"><span id="loading"></span><strong id="mag"></strong><em id="all"></em></div><span id="ammoid"></span><div id="slots"></div><div id="bombs"></div></div>
+  <div id="fps"></div>
+  <div id="guide" hidden></div>
+</div>
+<div id="inv" hidden></div>
+<div id="shop" hidden></div>
+<div id="deploy" hidden>
+  <div class="deploy-panel">
+    <div id="chart"></div>
+    <div id="places" role="group" aria-label="選地圖"></div>
+    <p id="about"></p>
+    <p class="worth" id="gear"></p>
+    <p id="intel"></p>
+    <div class="btns"><button class="go" id="leave">出發</button><button class="no" id="stay">先不要</button></div>
+    <section id="netbox" hidden></section>
+  </div>
+</div>
+<div id="load" hidden>出發中…</div>
+<div id="menu">
+  <div class="panel">
+    <h1>霧嵐林場 <small>第一人稱原型</small></h1>
+    <p id="msg">從安全屋開始：跟商人買賣、整理倉庫，準備好了走到有綠色牌子的門，選霧嵐林場、黑石礦場或市區出發。一局 25 分鐘，走到開著的撤離點站滿 8 秒，東西就帶得回來。死了、時間到了、玩到一半關掉網頁，身上的東西都會不見。</p>
+    <div id="result" hidden></div>
+    <p id="touch">要用電腦的鍵盤和滑鼠玩，手機、平板沒有觸控操作。</p>
+    <div class="row"><label for="quality">畫質</label><select id="quality"></select></div>
+    <button id="go">載入中</button>
+    <button id="again" hidden>放棄這一局</button>
+    <button id="spect" hidden>看隊友</button>
+    <div id="unsure" hidden><button id="retry">再讀一次</button><button id="temp">先用新的存檔玩</button></div>
+    <section>
+      <h2>存檔</h2>
+      <p id="stats"></p>
+      <p id="where"></p>
+      <button id="export" class="small">匯出</button><button id="import" class="small">匯入</button><button id="fresh" class="small">重新開始</button>
+      <div class="row" id="backrow" hidden><label for="backup">備份</label><select id="backup"></select><button id="restore" class="small">換回這一份</button></div>
+      <p id="savemsg" role="status"></p>
+      <textarea id="dump" hidden readonly rows="4" aria-label="存檔的內容"></textarea>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </section>
+    <section><h2>調整</h2><div id="tune"></div><button id="copy" class="small">複製數字</button><button id="reguide" class="small">重新顯示新手指引</button></section>
+    <section class="keys">
+      <h2>操作</h2>
+      <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走　<kbd>Shift</kbd> 跑　<kbd>C</kbd> 蹲　<kbd>Z</kbd> 趴　<kbd>Q</kbd><kbd>E</kbd> 左右探頭<br>
+      <kbd>空白鍵</kbd> 跳，面前是沙包、柵欄、木箱就翻過去　<kbd>L</kbd> 開關燈<br>
+      滑鼠 看　左鍵 開槍、揮刀　右鍵 瞄準　<kbd>R</kbd> 換彈　<kbd>T</kbd> 換子彈種類　<kbd>Y</kbd> 檢視手上的刀、槍<br>
+      <kbd>F</kbd> 開門、搜箱子、跟商人說話、出發；市區的大門、樓梯、人孔也是，電閘要按住；在靶場是換假人的防彈衣　<kbd>Tab</kbd> 背包　<kbd>H</kbd> 治療<br>
+      背包裡：左鍵 只搬東西（箱子和背包之間）　右鍵 使用、裝備　拖到外面 丟掉　子彈拖到槍上 一發一發壓進彈匣（開槍或 R 停下來）<br>
+      <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>、滾輪 主武器、副武器、近戰　<kbd>4</kbd>～<kbd>8</kbd> 快捷欄的醫療用品<br>
+      <kbd>G</kbd> 手榴彈　<kbd>V</kbd> 閃光彈　<kbd>X</kbd> 汽油彈　<kbd>B</kbd> 煙霧彈（往看的地方丟）<br>
+      滑鼠中鍵 標記，按住可以選種類（同一個地方再標一次就收回）　<kbd>O</kbd> 收起新手指引<br>
+      方向鍵 也能轉視角　<kbd>Esc</kbd> 暫停（連線的時候不會停）</p>
+      <p id="netkeys" hidden>連線：在出發的門那裡「和朋友一起玩」。隊友倒地了，走到旁邊站著不動、按住 <kbd>F</kbd> 把他扶起來；30 秒沒有人扶就死了。大家都倒地就沒有人能扶。死了之後可以看隊友，或回安全屋重新整裝再回到隊伍。</p>
+      <p>準星旁邊的弧線指著正在注意你的人：白色剛看到、黃色過來找、紅色發現了，蹲著、趴著、不動比較慢被發現。把燈關掉只剩月光，看不遠，但是還沒發現你的人要更靠近才看得到你；開槍、出聲音照樣會被發現。上面方位尺的三角形是撤離點（綠色開著、黃色快開了）。</p>
+      <p>聽得到、看不到的聲音會畫成漣漪，不在畫面裡的在邊邊畫小三角：灰白色腳步、橘色槍聲、紅色喊叫、土黃色開門。越遠位置越不準，可以在上面的「聲音提示」關掉。跑步的腳步聲傳得最遠，碎石、水、木板橋上更大聲，蹲著幾乎沒有聲音。</p>
+    </section>
+    <section class="keys">
+      <h2>素材</h2>
+      <p>照片材質、樹木、手槍、狙擊槍、木箱，還有背包裡相機、懷錶、打火機、花瓶等八樣東西的模型：<a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>（CC0，公眾領域），其他物品是自己做模型再畫成圖的。介面的字型：思源黑體繁中 Noto Sans TC（Adobe，SIL Open Font License 1.1）。槍聲、槍的機件聲：The Free Firearm Sound Library（CC0）。配樂（OpenGameArt，都是 CC0）：Tragic ambient main menu（brandon75689）、Post-Apocalyptic Morning（MintoDog）、Deep Humidity（TinyWorlds）、Insistent: background loop（yd）、Dark Cavern Ambient（Paul Wortmann）、EmptyCity: Background Music（yd）。腳步聲：qubodup、Fantozzi、Corsica_S、Mehmet Adil、Peludo 的錄音（OpenGameArt，CC0）。中彈、倒下的叫聲是真人錄的（HaelDB、thebardofblasphemy，CC0），說話聲是電腦產生的（Kokoro 語音模型）。</p>
+    </section>
+  </div>
+</div>
+<script type="module" src="demo/fps/main.js"></script>
+</body>
+</html>

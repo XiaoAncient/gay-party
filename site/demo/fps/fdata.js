@@ -1,0 +1,282 @@
+
+import { B } from '../../src/sim/tiles.js';
+import { LIGHT, VISION } from '../../src/config.js';
+import { AID } from '../../src/sim/trader.js';
+import './fitems.js';
+import { WEAPONS } from '../../src/data/items.js';
+export const DT = 1 / 60;
+export const WALL_H = 2.8;
+export const SEWER_H = 4.2;
+export const DOOR_H = 2.1;
+export const TREE_H = 7;
+const TABLE = (z0, z1) => [[z0, z1, true, true, [0, 0.02, 1, 0.98]], ...[[0.02, 0.08], [0.86, 0.08], [0.02, 0.8], [0.86, 0.8]].map(([a, b]) => [0, z0, true, true, [a, b, a + 0.12, b + 0.12]])];
+const box = (h, bullet = true, sight = true, q) => ({ parts: [[0, h, bullet, sight, q]] });
+export const SOLIDS = {
+  [B.WALL]: box(WALL_H),
+  [B.WINDOW]: { parts: [[0, 1, true, true], [2, WALL_H, true, true]] },
+  [B.DOOR]: { parts: [[0, DOOR_H, false, true], [DOOR_H, WALL_H, true, true]] },
+  [B.DOOR_OPEN]: { parts: [[DOOR_H, WALL_H, true, true]] },
+  [B.LOCKED]: box(WALL_H),
+  [B.TREE]: box(TREE_H),
+  [B.BUSH]: box(1.85, false, true),
+  [B.ROCK]: box(1.87),
+  [B.FENCE]: box(1.2, false, false),
+  [B.CRATE]: box(1),
+  [B.CABINET]: box(1.42, false, false, [0.05, 0.09, 0.95, 0.91]),
+  [B.MEDBOX]: box(1.4, false, false, [0.08, 0.12, 0.92, 0.88]),
+  [B.GUNBOX]: box(0.69, true, true, [0.02, 0.14, 0.98, 0.86]),
+  [B.SAFE]: box(0.95, true, true, [0.1, 0.09, 0.9, 0.88]),
+  [B.GENERATOR]: { parts: [[0, 0.12, true, true, [0, 0.08, 1, 0.92]], [0.12, 1.1, true, true, [0.05, 0.11, 0.95, 0.88]], [1.1, 1.32, true, true, [0.72, 0.4, 0.8, 0.48]]] },
+  [B.STASH]: box(0.28, false, false, [0.28, 0.2, 0.72, 0.8]),
+  [B.BARRIER]: box(0.94),
+  [B.BARRIER_DMG]: box(0.94),
+  [B.WRECK]: box(1.88),
+  [B.RELOADER]: { parts: TABLE(0.6, 0.92) },
+  [B.CAVE]: box(WALL_H),
+  [B.ROOF]: box(20), [B.VOID]: box(20), [B.ENTRANCE]: box(20),
+  [B.STAIRS]: box(2, false, false),
+  [B.BREAKER]: box(1.8, true, true, [0.08, 0.08, 0.92, 0.92]), [B.BREAKER_ON]: box(1.8, true, true, [0.08, 0.08, 0.92, 0.92]),
+  [B.STASHBOX]: box(0.7, true, true, [0, 0.07, 1, 0.93]),
+  [B.COUNTER]: { parts: [[0, 0.98, true, true, [0, 0.16, 1, 0.87]], [0.98, 1.05, true, true, [0, 0.06, 1, 0.96]]] },
+  [B.BENCH]: { parts: TABLE(0.6, 0.92) },
+  [B.MAPTABLE]: { parts: TABLE(0.8, 0.86) },
+  [B.BOARD]: box(WALL_H),
+  [B.EXIT]: box(WALL_H),
+};
+export const BODY = {
+  r: 0.27,
+  stand: { eye: 1.62, top: 1.46, head: 1.62 },
+  crouch: { eye: 1.05, top: 0.92, head: 1.06 },
+  prone: { eye: 0.35, top: 0.32, head: 0.35 },
+  headR: 0.16,
+  lying: [0.35, 0.7, 1.05, 1.4], lyingR: 0.2, lyingZ: 0.18,
+};
+export const SHAPES = {
+  dog: { four: true, head: [0.52, 0.62], headR: 0.15, half: 0.36, r: 0.19, z: 0.46, eye: 0.62 },
+  bear: { four: true, head: [0.98, 1.02], headR: 0.25, half: 0.5, r: 0.47, z: 0.76, eye: 1.05, tuck: [1.85, 0.9, 0.24] },
+  zombie: { scale: 1, hunch: [[0.16, 1.6], [0.26, 1.58], [0.31, 1.49]] },
+  mistman: { scale: 1.32, hunch: [[0.3, 2.09], [0.43, 2.05], [0.5, 1.92]] },
+  director: { scale: 1.04, hunch: [[0.17, 1.66], [0.32, 1.63], [0.38, 1.52]] },
+  patient: { scale: 0.97, hunch: [[0.23, 1.54], [0.32, 1.51], [0.36, 1.42]] },
+  sewerhunter: { scale: 0.96, hunch: [[0.33, 1.49], [0.52, 1.3], [0.55, 1.21]], tuck: [1.15, 0.3, 0] },
+  sewerpouncer: { scale: 1, hunch: [[0.42, 1.43], [0.55, 1.22], [0.6, 1.12]], coil: [0.6, 0.6], tuck: [1.2, 0.36, 0] },
+  sewerlurker: { scale: 1.12, hunch: [[0.11, 1.81], [0.35, 1.76], [0.4, 1.65]] },
+  mutant: null,
+  sewerboss: null,
+};
+const bigger = (S, k) => ({ four: true, size: k, head: S.head.map((v) => v * k), headR: S.headR * k, half: S.half * k, r: S.r * k, z: S.z * k, eye: S.eye * k, tuck: S.tuck.map((v) => v * k) });
+SHAPES.mutant = bigger(SHAPES.bear, 1);
+SHAPES.sewerboss = { ...bigger(SHAPES.bear, 2.1), tuck: [3.9, 1.9, -0.3], wide: 0.3 };
+export const PLACES = ['forest', 'mine', 'city'];
+export const SHOVE = 9;
+export const FREE_KIT = {
+  weapons: [{ id: AID.gun, mag: Math.min(WEAPONS[AID.gun].mag, AID.rounds), ammoId: AID.ammo }, null],
+  melee: { id: 'melee_knife' }, armor: null, helmet: null, backpack: null, secure: [],
+  inv: [{ id: AID.ammo, n: AID.rounds - WEAPONS[AID.gun].mag }, { id: AID.med, n: AID.meds }, { id: AID.splint, n: AID.splints }],
+};
+export const NIGHT = {
+  range: VISION.range, cone: VISION.coneDeg, aimRange: VISION.aimRange, aimCone: VISION.aimConeDeg,
+  keep: [0.92, LIGHT.edgeKeep],
+  fade: 1.45,
+  soft: 14, edge: 0.12,
+  flash: 0.05,
+};
+export const RANGE = { at: [23.5, 12.5], marks: [5, 10, 15, 20] };
+export const HOME = {
+  lamps: [[3.5, 3.5], [10.5, 4.2], [14.5, 4.2], [21.5, 3.5], [4.5, 8], [11.5, 8], [18.5, 8], [23.5, 8], [4.5, 13], [10, 13], [15.5, 13], [22.2, 12.5]],
+  fade: 0.055, dark: 0.5, torch: 0.22, lampH: 2.35,
+  view: 45,
+};
+export const STEP = {
+  takes: 6,
+  sound: [['grass', 1, 0.75], ['dirt', 1, 0.85], ['gravel', 1, 1.1], ['wood', 1, 1], ['hard', 1, 1], ['water', 1, 1.15], ['gravel', 1.08, 1.1], ['wood', 0.86, 1.3], ['hard', 0.94, 0.95]],
+  mine: { prone: [0.07, 1100], crouch: [0.13, 2400], walk: [0.34, 7000], run: [0.62, 14000] },
+  other: 0.95,
+  creak: { [7]: 0.45, [3]: 0.12 },
+};
+export const RIPPLE = {
+  max: 24, fuzz: 0.1, step: 0.7, life: 1.2, height: 0.9, edge: 34,
+  loud: ['gun', 'shout', 'shriek', 'bark', 'explosion', 'roar'],
+  color: {
+    step: '#cfc8b8', gun: '#f0a040', shout: '#e05a4a', door: '#c9a870', impact: '#f0d080', reload: '#aaaaaa', search: '#beaa82', swing: '#c8c8c8', whistle: '#f0f0c8', generator: '#f0c850',
+    meleeHit: '#e06e5a', explosion: '#ff963c', smoke: '#c8c8c8',
+  },
+};
+export const TUNE = {
+  sens: 1,
+  fov: 80,
+  view: 130,
+  headMul: 1,
+  recoil: 1,
+  enemyAim: 1,
+  bright: 1,
+  steps: 1,
+  volume: 70,
+  ambience: 60,
+  music: 30,
+  ripples: 1,
+  numbers: 1,
+  shake: 1,
+  gore: 1,
+  guide: 1,
+};
+export const TUNE_INFO = {
+  sens: [0.2, 3, 0.1, '滑鼠靈敏度'],
+  fov: [60, 110, 5, '視角（度）'],
+  view: [60, 200, 10, '看多遠（公尺）'],
+  headMul: [0.5, 3, 0.25, '爆頭傷害倍率'],
+  recoil: [0, 2, 0.1, '後座力'],
+  enemyAim: [0.5, 3, 0.1, '敵人的誤差'],
+  bright: [0.5, 2.5, 0.1, '亮度'],
+  steps: [0.5, 2, 0.1, '敵人的腳步聲'],
+  volume: [0, 100, 5, '音量'],
+  ambience: [0, 100, 5, '背景音'],
+  music: [0, 100, 5, '配樂'],
+  ripples: [0, 1, 1, '聲音提示'],
+  numbers: [0, 1, 1, '傷害數字'],
+  shake: [0, 1, 1, '鏡頭晃動'],
+  gore: [0, 1, 1, '血和斷肢'],
+  guide: [0, 1, 1, '新手指引'],
+};
+export const MOUSE = { most: 0.5, big: 70, moving: 0.6, burst: 8, memory: 40, edge: 0.04, turn: [2.4, 1.1] };
+export const QUALITY = {
+  high: { name: '高', scale: 1, msaa: 4, near: 42, grass: 46 },
+  medium: { name: '中', scale: 0.85, msaa: 2, near: 28, grass: 32 },
+  low: { name: '低（內建顯示）', scale: 0.7, msaa: 0, near: 16, grass: 18 },
+};
+export const GUNPLAY = {
+  hip: 0.55, aim: 0.2, pellet: 0.6, bloom: 0.25, move: 0.6,
+  speedMul: 4,
+  rangeMul: 1.8,
+  rarityKick: { common: 1, uncommon: 0.92, rare: 0.84, epic: 0.76, legendary: 0.68 },
+  proneSpread: 0.67,
+  deadeye: 5,
+  foeSide: 0.77, foeUp: 0.2,
+  zoom: { pistol: 1.25, smg: 1.3, shotgun: 1.2, rifle: 1.5, lmg: 1.4, sniper: 4, bow: 1.6, launcher: 1.2, scope: 4, dot: 1.6 },
+  aimTime: 0.18,
+};
+export const IMPULSE = { '9mm': 3.3, 45: 4.6, '556': 5.8, '762': 7.8, 308: 11.6, '12g': 15, bolt: 0.6, '40mm': 17 };
+export const GUN_KG = {
+  pistol_old: 0.75, pistol_service: 0.85, pistol_revolver: 1, pistol_auto: 0.9, pistol_silenced: 1.15, pistol_45: 1,
+  smg_worn: 3.4, smg_compact: 2.4, smg_45: 3.6, smg_silenced: 3.4, smg_rapid: 2.7, smg_sup556: 3.2,
+  rifle_ar: 3.8, rifle_556: 3.4, rifle_mil: 3.6, rifle_battle: 4.5, rifle_carbine: 3.9, rifle_silenced: 4.2, rifle_dmr: 5.2, rifle_marksman: 4.6,
+  shotgun_pump: 3.3, shotgun_auto: 3.8, shotgun_double: 3.1, shotgun_short: 2.6, shotgun_foreman: 4.2, shotgun_police: 3.4, shotgun_drum: 5.2,
+  sniper_bolt: 4.3, sniper_single: 3.2, sniper_mist: 4.6, sniper_heavy: 6.5, sniper_amr: 12.5,
+};
+export const RECOIL = {
+  pistol: { kg: 0.85, flip: 0.6, side: 0.3, drift: 0.05, stay: 0.2, w: 15, push: 0.03 },
+  smg: { kg: 3, flip: 0.5, side: 0.55, drift: 0.1, stay: 0.4, w: 22, push: 0.012 },
+  rifle: { kg: 3.8, flip: 0.52, side: 0.35, drift: 0.22, stay: 0.45, w: 16, push: 0.03 },
+  lmg: { kg: 7.5, flip: 0.6, side: 0.4, drift: 0.12, stay: 0.4, w: 16, push: 0.025 },
+  shotgun: { kg: 3.3, flip: 0.95, side: 0.2, drift: 0.08, stay: 0.3, w: 9, push: 0.075 },
+  sniper: { kg: 4.3, flip: 1.2, side: 0.15, drift: 0.1, stay: 0.25, w: 8, push: 0.085 },
+  bow: { kg: 3.5, flip: 0.5, side: 0.2, drift: 0, stay: 0.2, w: 14, push: 0.01 },
+  launcher: { kg: 2.7, flip: 0.75, side: 0.15, drift: 0.05, stay: 0.25, w: 9, push: 0.07 },
+  stance: [1, 0.85, 0.5],
+  hip: 1.25,
+};
+export const RELOAD = {
+  shell: ['shotgun_pump', 'shotgun_auto', 'shotgun_short', 'shotgun_police'], drum: ['pistol_revolver'], hinge: ['shotgun_double', 'sniper_single', 'launcher_40'], string: ['crossbow', 'bow_steel'], belt: ['lmg_556'],
+  cycle: ['shotgun_pump', 'shotgun_short', 'shotgun_police', 'sniper_bolt', 'sniper_mist', 'sniper_heavy', 'sniper_amr'],
+};
+export const PRESS = { each: { '9mm': 0.6, 45: 0.62, 556: 0.68, 762: 0.72, 308: 0.78, '12g': 0.8 }, out: 0.4, back: 0.5, seat: 0.66 };
+export const DRAW = {
+  away: 0.17,
+  time: { pistol: 0.45, smg: 0.58, rifle: 0.64, lmg: 0.78, shotgun: 0.64, sniper: 0.72, bow: 0.64, launcher: 0.68, melee: 0.42 },
+  act: { press: 0.62, press2: 0.8, bolt: 0.62, bolt2: 0.86, slap: 0.72, pump: 0.6, turn: 0.72, tap: 0.56, twist: 0.8, cover: 0.68, drum: 0.84, break: 0.84, string: 0.72 },
+  melee: { melee_knife: [0.62, 2.3], melee_machete: [0.95, 3.2], melee_axe: [0.95, 3.8], melee_wrench: [1.3, 4.4], melee_ritual: [1.75, 5.6],
+    melee_butterfly: [1.8, 6.4], melee_karambit: [1.5, 5.4], melee_m9: [1.6, 5.4], melee_skeleton: [1.5, 5.6], melee_flip: [1.5, 5.4], melee_kukri: [1.6, 5.6], melee_bowie: [1.6, 5.6], melee_shadow: [1.5, 5.2],
+    melee_butter: [0.8, 2.8], melee_cutter: [0.9, 3], melee_fruit: [0.75, 2.6] },
+  look: { mag: 3, drum2: 2.8, tube: 2.4, auto: 2.5, shell: 2.7, break2: 2, belt: 3.4, arrow: 2.6, other: 1.6 },
+  show: { rifle_silenced: 3.3, shotgun_foreman: 3.4, sniper_mist: 4.4, rifle_mil: 3.7, smg_sup556: 3.2, bow_steel: 3.7, sniper_amr: 3.8, join: 0.2 },
+  mist: { every: 0.09, size: 0.014, a: 0.07, life: 0.7 },
+  again: 0.82,
+  join: 0.86,
+  hurry: 4,
+  drop: 0.12,
+  hand: { pistol: [0.3, 0.72], other: [-1, 0] },
+  guns: {
+    pistol_service: ['hip', 'press'], pistol_old: ['hip', 'press2'], pistol_45: ['chest', 'press'], pistol_auto: ['hip', 'tap'], pistol_silenced: ['chest', 'twist'], pistol_revolver: ['hip', 'drum'],
+    smg_compact: ['under', 'slap'], smg_worn: ['under', 'bolt2'], smg_45: ['sling', 'tap'], smg_silenced: ['sling', 'slap'], smg_rapid: ['port', 'slap'], smg_sup556: ['sling', 'twist'],
+    rifle_ar: ['back', 'bolt'], rifle_556: ['sling', 'bolt'], rifle_mil: ['port', 'tap'], rifle_battle: ['back', 'slap'], rifle_silenced: ['back', 'twist'], rifle_carbine: ['port', 'bolt2'], rifle_marksman: ['port', 'bolt'], rifle_dmr: ['back', 'tap'],
+    lmg_556: ['haul', 'cover'],
+    shotgun_pump: ['back', 'pump'], shotgun_police: ['port', 'pump'], shotgun_short: ['under', 'pump'], shotgun_auto: ['under', 'bolt'], shotgun_foreman: ['haul', 'tap'], shotgun_drum: ['haul', 'bolt'], shotgun_double: ['sling', 'break'],
+    sniper_bolt: ['back', 'turn'], sniper_mist: ['port', 'turn'], sniper_single: ['back', 'break'], sniper_heavy: ['haul', 'turn'], sniper_amr: ['haul', 'bolt2'],
+    crossbow: ['under', 'string'], bow_steel: ['back', 'string'], launcher_40: ['haul', 'break'],
+  },
+};
+export const SMOKE = {
+  puffs: { pistol: 1, smg: 1, rifle: 1, lmg: 1, shotgun: 3, sniper: 2, bow: 0, launcher: 2 },
+  size: 0.02, grow: 2.2, a: 0.06, life: 0.28,
+  side: 1.5, up: 0.9,
+  aim: 0.45,
+};
+export const FLASH = { size: { pistol: 0.055, shotgun: 0.11, sniper: 0.11 }, other: 0.075, sup: 0.3, aim: 0.9, glow: 0.7 };
+export const GORE = {
+  cut: { shotgun: [0.95, 0.45, 0.9], sniper: [0.85, 0, 0.9], rifle: [0.35, 0, 0.12], lmg: [0.4, 0, 0.2], smg: [0.08, 0, 0], pistol: [0.05, 0, 0], bow: [0.1, 0, 0], launcher: [0.6, 0.3, 0.3] },
+  near: 9,
+  second: 0.3,
+  arm: 0.14, elbow: 1.12, hip: 0.82, knee: 0.5,
+  hat: 0.7,
+  spurt: 1.8,
+  pool: [0.62, 7],
+  stains: 170,
+  gibs: 40,
+};
+export const MOVES = {
+  lean: 0.42, leanRoll: 13, leanTime: 0.16, leanDrop: 0.07, leanProne: 0.55,
+  proneSpeed: 0.75, proneTime: 0.75,
+  proneSeen: 0.55, proneNotice: 0.65,
+};
+export const JUMP = { up: 0.5, g: 12, cost: 0.6, spread: 5, vault: { reach: 0.7, high: 1.25, far: 2.7, time: 0.7, cost: 1, lift: 0.62 } };
+export const LAMP_OFF = { range: 6, light: 0.24, seen: 0.6 };
+export const FOE_POSE = {
+  lie: { merc: 0.4, elite: 0.4, boss: 0.25, foreman: 0.25, commander: 0.25 }, far: 13.5, near: 12, lost: 1.2, cd: [5, 9],
+  peek: { scav: 0.2, merc: 0.7, elite: 0.7, boss: 0.7, foreman: 0.7, commander: 0.7 }, out: [1.2, 2.2], hide: [0.5, 0.9], times: [1, 2], close: 4, speed: 1.6,
+  snipe: { clear: 14, open: 0.65, up: 0.95 },
+};
+export const AWARE = { look: 0.35 };
+export const SAY = { voices: 4, cd: 3.5, hurtCd: 2, gap: 0.7, shout: 55, talk: 22, text: 26, calm: ['hear', 'search', 'calm', 'kill'] };
+export const WHIZ = 1.8;
+export const SPAWN_FIGHT = { id: 'V', name: '村莊外圍（馬上有敵人）', x: 148, y: 130 };
+export const AMBIENT = {
+  main: 1.21, base: 0.417, music: 0.67, fade: 2.5, combat: 14, near: 30,
+  skip: { combat: 8 },
+  scene: {
+    woods: { crickets: 0.28, wind: 0.35, leaves: 0.04, room: 0 },
+    indoor: { crickets: 0.12, wind: 0.105, leaves: 0, room: 0 },
+    home: { crickets: 0.05, wind: 0, leaves: 0, room: 0.12 },
+  },
+  mine: {
+    out: { drips: 0.45, deep: 0.25, rumble: 0.3, gust: 0.18 },
+    indoor: { drips: 0.45, deep: 0.25, rumble: 0.3, gust: 0.054 },
+    cave: { drips: 0.6, deep: 0.35, rumble: 0.4, gust: 0 },
+  },
+  city: {
+    out: { wind: 0.4, rumble: 0.2 },
+    indoor: { wind: 0.1, rumble: 0.12, room: 0.08 },
+    subway: { rumble: 0.4, deep: 0.22, drips: 0.12 },
+    sewer: { drips: 0.6, deep: 0.35, rumble: 0.3 },
+  },
+  siren: { first: [10, 30], every: [40, 80] },
+  howl: { first: [15, 30], every: [25, 50] },
+  clank: { first: [10, 40], every: [30, 60] },
+  drip: { first: [2, 2], every: [1.5, 5] },
+  settle: { first: [10, 30], every: [25, 55] },
+  crow: { first: [8, 20], every: [20, 45] },
+  creak: { first: [10, 25], every: [25, 50], home: [20, 40] },
+};
+export const LOW = { beat: 0.3, half: 0.5, quarter: 0.25 };
+export const VISIT = { boat: 26, heli: 14 };
+export const MOTOR = { heli: 0.9, boat: 0.5, far: 95 };
+export const PING_UI = { far: 60, hold: 0.22, dead: 24, max: 3 };
+export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
+export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
+export const NET = {
+  ver: 7,
+  port: 8789,
+  back: 12,
+  delay: 4,
+  delayMax: 10,
+  smooth: 12,
+};
