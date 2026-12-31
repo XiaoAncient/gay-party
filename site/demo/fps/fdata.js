@@ -74,6 +74,8 @@ export const FREE_KIT = {
   melee: { id: 'melee_knife' }, armor: null, helmet: null, backpack: null, secure: [],
   inv: [{ id: AID.ammo, n: AID.rounds - WEAPONS[AID.gun].mag }, { id: AID.med, n: AID.meds }, { id: AID.splint, n: AID.splints }],
 };
+export const MATE = { blade: [0.56, 0.05], med: [0.52, -0.1], arm: 1.75, idle: [0.13, 0.4, 0.27], mouth: [0.27, 0.02] };
+export const MED = { slow: [0.16, 0.2, 0.16], fast: [0.07, 0.07, 0.14], drop: 0.36, turns: 5 };
 export const NIGHT = {
   range: VISION.range, cone: VISION.coneDeg, aimRange: VISION.aimRange, aimCone: VISION.aimConeDeg,
   keep: [0.92, LIGHT.edgeKeep],
@@ -145,6 +147,7 @@ export const QUALITY = {
   low: { name: '低（內建顯示）', scale: 0.7, msaa: 0, near: 16, grass: 18 },
 };
 export const GUNPLAY = {
+  aimPush: 0.9,
   hip: 0.55, aim: 0.2, pellet: 0.6, bloom: 0.25, move: 0.6,
   speedMul: 4,
   rangeMul: 1.8,
@@ -273,10 +276,31 @@ export const PING_UI = { far: 60, hold: 0.22, dead: 24, max: 3 };
 export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
 export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
 export const NET = {
-  ver: 7,
+  ver: 8,
   port: 8789,
   back: 12,
   delay: 4,
   delayMax: 10,
   smooth: 12,
+};
+export const ROOM = {
+  broker: 'wss://0.peerjs.com/peerjs',
+  key: 'peerjs',
+  prefix: 'mistforestfps-',
+  ice: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  ],
+  letters: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789',
+  size: 6,
+  beat: 2,
+  dead: 14,
+  dial: 20,
+  probe: 10,
+  peers: 12,
+  links: 3,
+  chunk: 12000,
+  maxIn: 16384,
+  maxOut: 4 << 20,
+  backlog: 1 << 20,
 };

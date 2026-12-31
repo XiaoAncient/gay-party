@@ -1,0 +1,44 @@
+/* 連線：出發面板的「和朋友一起玩」、隊友的字。只有連線的時候載入（fnet.js） */
+#netbox { margin-top: 20px; padding-top: 16px; border-top: 3px solid var(--ink); }
+#netbox h3, #netbox h4 { margin: 0 0 4px; font-weight: 900; }
+#netbox p { white-space: pre-line; }
+#netbox button { margin: 0; }
+#netbox label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #d8cba4; }
+#netbox input { font: inherit; color: #fff6da; background: #2c2f27; border: 3px solid var(--ink); border-radius: 2px; padding: 5px 10px; width: 100%; min-width: 0; }
+#netbox input:focus-visible { outline: 3px solid #fff6da; outline-offset: 1px; }
+#netname { max-width: 220px; }
+#netbox .servers { display: grid; gap: 8px; margin: 12px 0; }
+#netbox .server { padding: 10px 12px 12px; background: #2c2f27; border: 3px solid var(--ink); }
+#netbox .head { font-weight: 900; color: #fff6da; }
+#netbox .state { font-size: 14px; color: #d8cba4; margin-bottom: 8px; }
+#netbox .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+#netbox .btns button { padding: 5px 14px; font-size: 14px; }
+#netbox .btns .go { color: var(--ink); background: var(--gold); font-weight: 900; }
+#netbox .add { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto; gap: 10px; align-items: end; }
+#netbox .mine { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#netbox .mine p { flex: 1 0 100%; color: #ffd45f; }
+#netbox .squad ul { list-style: none; margin: 10px 0; padding: 0; }
+#netbox .squad li { padding: 5px 12px; margin-bottom: 4px; background: #2c2f27; border-left: 6px solid #8a7f63; }
+#netbox .squad li.ready { border-color: #7af098; }
+#netbox .squad .btns { margin-top: 12px; }
+#netbox .netmsg { margin-top: 12px; color: #ffd45f; }
+#netbox .netmsg:empty { display: none; }
+#netbox .netmsg.bad { color: #ff9a7a; }
+#hud .pals { inset: 0; }
+.pals > div { position: absolute; }
+.pals .names > div { position: absolute; left: 0; top: 0; font: 900 14px/1.2 var(--zh); white-space: nowrap; will-change: transform; }
+.pals .team { left: 28px; top: 38%; width: 170px; display: grid; gap: 9px; }
+.pals .who { font-weight: 900; font-size: 14px; line-height: 1.2; }
+.pals .mate .bar { height: 9px; margin-top: 2px; }
+.pals .s1 .bar i { background: #ff6a50; }
+.pals .s2, .pals .s3 { opacity: 0.6; }
+.pals .down { left: 50%; top: 62%; transform: translateX(-50%); min-width: 240px; text-align: center; font-weight: 900; font-size: 18px; color: #ffd45f; }
+.pals .down.bad { color: #ff6a50; }
+.pals .spect { left: 50%; bottom: 14px; transform: translateX(-50%); text-align: center; font-size: 17px; white-space: pre-line; color: #fff6da; }
+.pals .ping { left: 14px; bottom: 6px; font-size: 11px; color: #ffffff80; }
+.pals .ping.mid { color: #ffd45f; }
+.pals .ping.bad { color: #ff6a50; }
+/* 看隊友：自己的血量、子彈、快捷欄收起來。倒地：不能開槍，準星收起來 */
+.spect #life, .spect #ammo, .spect #quick, .spect #cross, .spect #dot, .spect #hint, .spect #job, .spect #arrow, .spect #watch { visibility: hidden; }
+.spect #crit, .spect #hurt { opacity: 0 !important; animation: none; }
+.laid #cross, .laid #dot, .laid #ammo, .laid #quick { visibility: hidden; }

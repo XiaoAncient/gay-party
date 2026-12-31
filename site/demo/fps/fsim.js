@@ -48,7 +48,7 @@ export function dirOf(yaw, pitch) {
 }
 export const emptyCmd = () => ({
   fwd: 0, side: 0, sprint: false, aiming: false, fire: false, firePressed: false, crouch: false, prone: false, lean: 0, jump: false, lamp: false, ping: null, use: false, useHeld: false,
-  reload: false, ammo: false, heal: false, throw: null, slot: -1, actions: [], yaw: null, pitch: null,
+  reload: false, ammo: false, heal: false, throw: null, slot: -1, actions: [], yaw: null, pitch: null, show: null,
 });
 export function createWorld(seed, { tune = TUNE, loadout = FREE_KIT, upgrades, at = null, map } = {}) {
   const w = createRaid(seed, null, { loadout, upgrades, map });
@@ -342,6 +342,7 @@ export function walking(w, p, f) {
 function stepPlayer(w, p, c) {
   p.was = { aim: p.aim, kick: p.kick, kickYaw: p.kickYaw, push: p.push };
   if (Number.isFinite(c.kick)) Object.assign(p, { kick: c.kick, kickYaw: c.kickYaw ?? 0 });
+  p.show = c.show ?? null;
   if (p.reloadT <= 0) p.press = false;
   loadOrder(w, p, c);
   if (p.press && p.reloadT > 0) pressing(w, p, c);

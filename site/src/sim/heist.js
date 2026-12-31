@@ -72,3 +72,9 @@ export function heistLeave() {
 export function heistNpcs() {
   throw new Error('網頁版沒有 heistNpcs');
 }
+export const HS_PHASES = ["calm","arrive","assault","break","over"];
+export const DEP_KINDS = ["medbag","ammobag","sentry","ecm"];
+export const STAT_KEYS = ["k","s","b","d","c","r","v"];
+export function setHeistDiff() {
+  throw new Error('網頁版沒有 setHeistDiff');
+}

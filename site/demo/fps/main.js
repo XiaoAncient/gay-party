@@ -2,6 +2,7 @@
 import { DEATHS, springTo } from './fbody.js';
 import { sightOf } from './fmodel.js';
 import { Hands, inHurry, raiseAct, raiseKind } from './fhold.js';
+import { Medic } from './fmed.js';
 import { DT, HOME, MOUSE, MOVES, NIGHT, PING_UI, PLACES, TUNE, TUNE_INFO, QUALITY, SPAWN_FIGHT } from './fdata.js';
 import { createWorld, createSafe, facingThing, step, emptyCmd, dirOf, eyeOf, gunOf, lampOf, PITCH_MAX } from './fsim.js';
 import { rayBody, rayWorld } from './fray.js';
@@ -106,6 +107,8 @@ async function ownApi(path, body) {
 }
 const served = OWN && !AUTO && (await fetch('/api/fps/save').then((r) => r.status !== 404 && r.status !== 501, () => true));
 const store = new Save({ storage: safeStorage(), use: served ? fileUse(ownApi) : window.claude?.use ? (n) => window.claude.use(n) : null });
+const ROOMS = !served && !AUTO && !window.claude && document.documentElement.dataset.online === '1'
+  ? { ...(OWN && q.has('broker') ? { url: q.get('broker'), ice: [] } : {}) } : null;
 let online = null;
 let pending = false;
 let spect = false;
@@ -125,6 +128,7 @@ const feel = { lower: 0, lowerV: 0, run: 0, runV: 0, move: 0, moveV: 0, strafe: 
 let oldYaw = 0;
 let oldPitch = 0;
 let climb = [0, 0];
+const medic = new Medic();
 const hands = new Hands();
 let toss = null;
 let callT = 2.5;
@@ -164,9 +168,11 @@ function keep(now = false) {
   kept = s;
   store.put(profile, now);
 }
+let invited = false;
 function goHome(note = '') {
   enter(createSafe(profile, randomSeed(), { tune, cls: dummy }));
-  const s = note || greeting(profile, homeNote);
+  const s = note || (online?.invite && !invited ? `朋友在等你：走到有綠色牌子的門按 F，選「組隊一起進去」（房號 ${online.invite}）` : greeting(profile, homeNote));
+  invited = true;
   homeNote = '';
   if (s) hud.say(s, '', 5);
   if (!AUTO) keep(true);
@@ -212,8 +218,8 @@ function offline(c, { reason, insBack, res }) {
   }
   const lost = '身上的東西都沒了。';
   if (reason === 'raid' && res === 'd') p.result = { title: '這一局結束了', reason: `你在最後幾秒死了或失蹤了：${lost}` };
-  else if (reason === 'lost') p.result = { title: '連線中斷了', reason: `和伺服器的連線斷了，這一局算失蹤：${lost}` };
-  else p.result = { extracted: true, extract: '', time: w.time, note: reason === 'raid' ? '這一局結束了，你帶著身上的東西離開' : '伺服器關了，你帶著身上的東西離開' };
+  else if (reason === 'lost') p.result = { title: '連線中斷了', reason: `和${ROOMS ? '房主' : '伺服器'}的連線斷了，這一局算失蹤：${lost}` };
+  else p.result = { extracted: true, extract: '', time: w.time, note: reason === 'raid' ? '這一局結束了，你帶著身上的東西離開' : `${ROOMS ? '房主關掉房間了' : '伺服器關了'}，你帶著身上的東西離開` };
   over(reason === 'lost' ? undefined : insBack);
   finish(0);
 }
@@ -278,6 +284,7 @@ function enter(world) {
   for (const k in feel) feel[k] = 0;
   climb = [0, 0];
   hands.reset();
+  medic.reset();
   bob = strides = 0;
   toss = null;
   oldYaw = yaw;
@@ -491,10 +498,12 @@ async function openOnline() {
     chaseCam = net.chaseCam;
     $('leave').textContent = '自己出發';
     $('netkeys').hidden = false;
+    $('roominfo').hidden = !ROOMS;
     online = net.setup($('netbox'), {
       tune, place: () => place, storage: safeStorage(), gear: () => (syncProfile(w, profile), JSON.parse(JSON.stringify({ loadout: profile.loadout, upgrades: profile.upgrades }))),
-      enter: goOnline, ended: offline,
+      enter: goOnline, ended: offline, rooms: ROOMS, dropped: () => hud.say('連線斷了，確認房主還在不在…', 'bad', 12),
     });
+    if (online.invite) $('msg').textContent = `朋友邀請你一起玩（房號 ${online.invite}）。按「開始」，走到有綠色牌子的門按 F。`;
   } catch (err) {
     console.error('連線的功能載入不了', err);
   }
@@ -723,11 +732,13 @@ function command() {
   if (panel() && shop.mode !== 'reload') Object.assign(c, { fwd: 0, side: 0, lean: 0, sprint: false, fire: false, firePressed: false, use: false, useHeld: false, jump: false });
   c.yaw = yaw;
   c.pitch = pitch;
+  c.show = showing;
   Object.assign(once, NONE);
   return c;
 }
 const running = () => playing || Boolean(w?.net && online?.c);
 const pauseText = () => (w?.net ? `連線中，遊戲不會暫停。${w.hostNote ? `\n${w.hostNote}` : ''}` : '暫停中。');
+let showing = null;
 const panel = () => shop.open || !$('deploy').hidden;
 const smooth = (v) => v * v * (3 - 2 * v);
 const nowAim = () => {
@@ -933,10 +944,13 @@ function frame(now) {
   if (raise?.start) sfx.raise(shown, raise);
   if (q.has('raise')) raise = { kind: raiseKind(shown), act: q.get('look') ?? raiseAct(shown), len: 1.5, a: num('raise', 0.5), b: num('check', 0), w: 1 };
   const same = shown?.it === item?.it;
+  const cure = medic.step(p.dead || p.downed ? null : p.using, step1);
+  if (AUTO && q.has('med')) Object.assign(cure, { stow: 1, heal: { id: q.get('med'), b: num('b', 0.5), k: num('k', 1) } });
+  showing = raise && raise.b > 0 && raise.w >= 1 && !cure.heal ? { act: hands.draw?.from === 0 ? 'look' : 'draw', t: raise.b * raise.len, len: raise.len } : null;
   const fix = { reload: q.has('reload') ? num('reload', 0.5) : undefined, empty: q.has('empty'), press: q.has('press'), cycle: q.has('cycle') ? num('cycle', 0.5) : undefined };
   const act = hands.of(p, same ? item : null, step1, on ? Math.max(0, DT - acc) : 0, fix);
   const scoped = item?.kind === 'gun' && sightOf(item.id, item.att).scoped && p.aim > 0.95 && same;
-  const sw = p.swing ? { t: p.swing.t - (on ? DT - acc : 0), windup: p.swing.def.windup, recover: p.swing.def.recover } : null;
+  const sw = p.swing?.def ? { t: Math.max(0, p.swing.t - (on ? DT - acc : 0)), windup: p.swing.def.windup, recover: p.swing.def.recover } : null;
   const throwing = q.has('toss') ? { u: num('toss', 0.3), kind: q.get('throw') ?? 'frag' } : toss ? { u: 0.25 + (toss.t / TOSS_TIME) * 0.75, kind: toss.kind } : null;
   const fov = nowFov();
   const cam = seat ? chaseCam(seat, alpha, yaw, pitch, (from, d, far) => rayWorld(w, from, d, far, 'bullet')?.t) : null;
@@ -944,7 +958,7 @@ function frame(now) {
     cam, seat,
     yaw, pitch, alpha, item: shown, aim: nowAim(), bright: tune.bright, kick: mid('kick'), kickYaw: mid('kickYaw'), push: mid('push'), sway: [feel.sx, feel.sy], strafe: feel.strafe, breath: Math.sin(w.time * 1.6),
     shut: Math.min(1, 0.02 + (shutT / 0.35) ** 2), nvg: !seat && !p.dead && inSewer(w, p.x, p.y) && lightOf(p) === 'nvg',
-    roll: feel.fall + feel.hit * 0.12 + feel.strafe * 0.008, dt: on ? dt : 0, fov, far: far(), bob, move: feel.move, shake: tune.shake, run: Math.max(0, Math.min(1, feel.run)), lower: Math.max(down, feel.lower), raise, ...act,
+    roll: feel.fall + feel.hit * 0.12 + feel.strafe * 0.008, dt: on ? dt : 0, fov, far: far(), bob, move: feel.move, shake: tune.shake, run: Math.max(0, Math.min(1, feel.run)), lower: Math.max(down, feel.lower, cure.stow * cure.stow * (3 - 2 * cure.stow)), raise, heal: cure.heal, ...act,
     swing: q.has('swing') ? { t: num('swing', 0.4), windup: 0.4, recover: 0.6 } : sw, toss: throwing, laser: laserAt(p), hideGun: p.dead || Boolean(p.downed) || scoped,
   });
   const eye = view.at;
@@ -1025,7 +1039,7 @@ if (AUTO) {
   if (q.has('tab')) shop.tab = q.get('tab');
   if (q.has('deploy')) askDeploy();
 } else {
-  if (served) await openOnline();
+  if (served || ROOMS) await openOnline();
   openSave();
 }
 if (AUTO || q.has('debug')) window.fpsDemo = { get w() { return w; }, get online() { return online; }, view, sfx, ambience, marks, numbers, hud, hands, q, inv, shop, store, get profile() { return profile; } };

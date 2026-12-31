@@ -1,7 +1,7 @@
 
 import { WEAPONS } from '../../src/data/items.js';
 import { GUNS, shapeOf } from './fspec.js';
-import { DRAW, PRESS } from './fdata.js';
+import { DRAW, GUNPLAY, PRESS } from './fdata.js';
 import { between, mixHold, handFrame, drawHand, drawArm } from './fhand.js';
 import { GLOW, HANG } from './fblades.js';
 import { trickPose } from './ftricks.js';
@@ -658,7 +658,7 @@ function sway(v, a, pos, { tilt = 0, lift = 0, nudge = 0, turn = 0, yaw = 0 } = 
     CAMERA,
     pos[0] + Math.cos(v.bob) * (0.012 + 0.016 * runs) * v.move * k - tilt * 0.06 - sx * 0.05 * k,
     pos[1] + (Math.cos(v.bob * 2) - 1) * (0.006 + 0.007 * runs) * v.move * k - v.lower * 0.26 + tilt * 0.095 + lift - sy * 0.05 * k + air * 0.0022,
-    pos[2] - v.push * (1 - a * 0.35) + tilt * 0.09 + nudge * 0.022,
+    pos[2] - v.push * (1 - a * GUNPLAY.aimPush) + tilt * 0.09 + nudge * 0.022,
     v.kick * (1.1 - a) - v.lower * 0.7 - runs * 0.35 + tilt * 0.17 + nudge * 0.035 - sy * 0.35 * k + air * 0.003,
     yaw - 0.05 * (1 - a) - runs * 0.5 + tilt * 0.12 + v.kickYaw * (0.6 - a * 0.5) - sx * 0.35 * k + Math.cos(v.bob) * 0.05 * runs * v.move,
     tilt * 0.55 + nudge * 0.06 - turn * 0.75 + v.lean * 0.1 * (1 - a) + strafe * 0.06 - sx * 0.25 * k,
@@ -703,6 +703,15 @@ function spun(M, { spin, fly, open }, { pivot: [y, z] = [0, PIVOT], hook } = {})
 }
 const flipX = (v) => [-v[0], v[1], v[2]];
 const mirror = (M) => ({ o: flipX(M.o), r: flipX(M.r).map((n) => -n), u: flipX(M.u), f: flipX(M.f) });
+export function drawMelee(out, K, id, tint = 1) {
+  out.add(`melee.${id}`, K, tint);
+  const joints = [];
+  for (const { name, at: [y, z], on } of BITS[id] ?? []) {
+    const J = { ...K, o: at(on === undefined ? K : joints[on], 0, y, z) };
+    joints.push(J);
+    out.add(`melee.${name}`, J, tint);
+  }
+}
 export function drawViewMelee(out, id, v, swing = null, tint = 1) {
   const heavy = id === 'melee_axe' || id === 'melee_wrench';
   const W = swing ? (swing.t < swing.windup ? (swing.t / swing.windup) * 0.4 : 0.4 + Math.min(1, (swing.t - swing.windup) / swing.recover) * 0.6) : 0;

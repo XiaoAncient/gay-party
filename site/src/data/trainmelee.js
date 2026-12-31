@@ -5,3 +5,7 @@ export const TM_MELEE = {"tap":0.18,"heavyCost":2.2,"heavyWindup":0.6,"heavyReco
 export function tmFeelText() {
   throw new Error('網頁版沒有 tmFeelText');
 }
+export const TMAT_KEYS = ["nail","tape","pipe","chain","blade","battery","oil","spike"];
+export const TM_KINDS = ["sweep","thrust","chop","slam","spin","burst"];
+export const TM_CLASS_KEYS = ["light","medium","heavy","massive"];
+export const TM_SOUNDS = ["blade","stab","chop","wood","blunt","metal","zap","fire"];

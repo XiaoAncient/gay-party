@@ -1,4 +1,7 @@
 // 網頁版用的（tools/webdemo.mjs 做的）
+export function hordeHp() {
+  throw new Error('網頁版沒有 hordeHp');
+}
 export function zombieTargetAt() {
   throw new Error('網頁版沒有 zombieTargetAt');
 }
@@ -11,9 +14,6 @@ export function upgradePrice() {
 }
 export function turretLevel() {
   throw new Error('網頁版沒有 turretLevel');
-}
-export function hordeHp() {
-  throw new Error('網頁版沒有 hordeHp');
 }
 export function zombieUse() {
   throw new Error('網頁版沒有 zombieUse');
@@ -48,4 +48,16 @@ export function trainLeave() {
 }
 export function trainRejoin() {
   throw new Error('網頁版沒有 trainRejoin');
+}
+export const TURRET = {"hp":1200,"aggro":2.6,"radius":0.3,"blast":3,"pick":1.6,"range":14,"rpm":440,"turn":4,"spread":3,"speed":80,"pen":3,"weapon":"lmg_556","bossMul":0.5};
+export const FLAME = {"hp":1200,"range":5.5,"cone":22,"turn":3,"aim":0.35,"tick":0.2,"dmg":0.08,"minDmg":6,"burn":{"t":5,"dps":0.12,"min":3},"slow":{"t":3,"mul":0.6,"boss":0.85},"fuel":40,"bossMul":0.5,"immune":1};
+export function zombiesLeft() {
+  throw new Error('網頁版沒有 zombiesLeft');
+}
+export const DROP_KINDS = ["ammo","insta","double","nuke","carpenter"];
+export function rollTime() {
+  throw new Error('網頁版沒有 rollTime');
+}
+export function turretMaxHp() {
+  throw new Error('網頁版沒有 turretMaxHp');
 }

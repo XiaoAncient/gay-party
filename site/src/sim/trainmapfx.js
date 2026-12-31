@@ -1,4 +1,7 @@
 // 網頁版用的（tools/webdemo.mjs 做的）
+export function carAlarmHit() {
+  throw new Error('網頁版沒有 carAlarmHit');
+}
 export function climbTarget() {
   throw new Error('網頁版沒有 climbTarget');
 }
@@ -7,9 +10,6 @@ export function craneTarget() {
 }
 export function carAlarmBlast() {
   throw new Error('網頁版沒有 carAlarmBlast');
-}
-export function carAlarmHit() {
-  throw new Error('網頁版沒有 carAlarmHit');
 }
 export function startClimb() {
   throw new Error('網頁版沒有 startClimb');
@@ -26,3 +26,7 @@ export function cancelClimb() {
 export function setupMapFx() {
   throw new Error('網頁版沒有 setupMapFx');
 }
+export function setTide() {
+  throw new Error('網頁版沒有 setTide');
+}
+export const MAPFX = {"alarm":{"armed":0.4,"dur":8,"every":0.8,"noise":40},"climb":{"t":0.7},"crane":{"warn":2,"dmg":500,"hurt":60,"w":3,"h":2},"tide":{"low":60,"rise":9,"high":40,"fall":9,"rows":3}};

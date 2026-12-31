@@ -6,6 +6,7 @@ import { PROPS, buildProps } from './fplants.js';
 import { attGeo, buildGun, fist, loadGeo, sleeve, throwGeo } from './fguns.js';
 import { bladeBits, meleeGeo } from './fblades.js';
 import { caseBits, caseGeo } from './fknives.js';
+import { drawMed, medGeo } from './fmed.js';
 import { BEASTS } from './fbeast.js';
 import { buildHand } from './fhand.js';
 import { buildGore, buildOutfit, outfitOf } from './fsoldier.js';
@@ -659,6 +660,7 @@ export class View {
       att: () => ['att', plain(attGeo())],
       melee: () => ['melee', plain({ ...meleeGeo(), ...bladeBits(), ...caseGeo(), ...caseBits() })],
       throw: () => ['throw', plain(throwGeo())],
+      med: () => ['med', plain(medGeo())],
       load: () => ['load', plain(loadGeo())],
       thing: () => ['thing', plain(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((cls) => {
         const g = new Geo(4000);
@@ -766,7 +768,10 @@ export class View {
     if (!v.hideGun) {
       this.out.clear();
       const it = v.item;
-      if (it?.kind === 'gun') view = drawViewGun(this.out, it.id, { ...v, att: it.att, lean });
+      if (v.heal) {
+        drawMed(this.out, v.heal);
+        view = { tip: [0, 0, -0.5], dot: null };
+      } else if (it?.kind === 'gun') view = drawViewGun(this.out, it.id, { ...v, att: it.att, lean });
       else if (it) view = drawViewMelee(this.out, it.id, { ...v, lean }, v.swing);
       else {
         if (v.toss) drawToss(this.out, v.toss);

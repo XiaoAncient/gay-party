@@ -121,7 +121,7 @@ export class Geo {
         this.quad(...P, P.map((p) => uvOf(ax, p)), [n, n, n, n]);
       }
     }
-    if (!e) return;
+    if (!e) return this;
     for (let ax = 0; ax < 3; ax++) {
       const [i, j] = [(ax + 1) % 3, (ax + 2) % 3];
       for (const a of [0, 1]) for (const b of [0, 1]) {
@@ -140,6 +140,7 @@ export class Geo {
         this.quad(...P, P.map((p) => uvOf(i, p)), [ni, ni, nj, nj]);
       }
     }
+    return this;
   }
   loft(rings, { cap = true, u = 0, closed = true, flip = false } = {}) {
     if (Geo.lod > 1) {

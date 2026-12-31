@@ -32,3 +32,22 @@ export function tmBusy() {
 export function tmWorld() {
   throw new Error('網頁版沒有 tmWorld');
 }
+export function tmDecodeAct() {
+  throw new Error('網頁版沒有 tmDecodeAct');
+}
+export function tmDecodeHold() {
+  throw new Error('網頁版沒有 tmDecodeHold');
+}
+export const tmDecodeDown = () => null;
+export function tmEncodeAct() {
+  throw new Error('網頁版沒有 tmEncodeAct');
+}
+export function tmEncodeHold() {
+  throw new Error('網頁版沒有 tmEncodeHold');
+}
+export function tmEncodeDown() {
+  throw new Error('網頁版沒有 tmEncodeDown');
+}
+export function tmEncodeFull() {
+  throw new Error('網頁版沒有 tmEncodeFull');
+}

@@ -1,8 +1,10 @@
 
-import { at, drawGun, facing, gunModel, joint, key, leftHand, rightHand } from './fmodel.js';
+import { MELEE } from '../../src/data/items.js';
+import { Medic, drawMed } from './fmed.js';
+import { Parts, at, drawGun, drawMelee, drawViewMelee, facing, gunModel, joint, key, leftHand, rightHand } from './fmodel.js';
 import { hasHat, outfitOf } from './fsoldier.js';
 import { BEASTS } from './fbeast.js';
-import { MOVES, SHAPES } from './fdata.js';
+import { MATE, MOVES, SHAPES } from './fdata.js';
 import { norm } from './fshape.js';
 import { blendM, inside, relative } from './fgore.js';
 const RAD = Math.PI / 180;
@@ -114,6 +116,10 @@ export function animate(A, e, dt) {
     A.duck = (A.duck ?? 0) + ((e.crouching && !e.down ? 1 : 0) - (A.duck ?? 0)) * (1 - Math.exp(-12 * dt));
     A.hop = (A.hop ?? 0) + ((e.hop ?? 0) - (A.hop ?? 0)) * (1 - Math.exp(-28 * dt));
   }
+  if (e.kind === 'player') {
+    A.medic ??= new Medic();
+    A.cure = A.medic.step(e.downed ? null : e.using, dt);
+  }
   springTo(A, 'up', aimUp(e), 9, 0.85, dt);
   if (A.hitN !== e.hitN) {
     A.hitN = e.hitN;
@@ -212,7 +218,7 @@ const CLAW = {
 const COIL = [0, -0.05, -20, 34, -40, 34, -40, -34, 14, -34, 14, 26, 0];
 const LEAP = [0, 0.1, -52, -22, -40, -34, -56, 62, 12, 62, 12, 44, 0];
 const DAZE = [0, 0, -16, 14, -22, 6, -16, -40, 6, -40, 6, -16, 0];
-function drawBody(out, M, q, side, { man, tool, arms, reload, gun, back = 0, lie = 0, hat = true, gone = [], last = null, k = 1 }) {
+function drawBody(out, M, q, side, { man, tool, arms, reload, gun, work, back = 0, lie = 0, hat = true, gone = [], last = null, k = 1 }) {
   const bones = {};
   const off = (n) => gone.includes(n);
   const put = (tag, name, J) => {
@@ -276,6 +282,46 @@ function drawBody(out, M, q, side, { man, tool, arms, reload, gun, back = 0, lie
     }
     return bones;
   }
+  if (work) {
+    const V = joint(B, 0, ...MATE[work.at], (q[9] + 10) * RAD);
+    const place = (P) => {
+      const turn = (d) => [0, 1, 2].map((i) => V.r[i] * d[0] + V.u[i] * d[1] - V.f[i] * d[2]);
+      return { o: turn(P.o).map((v, i) => v + V.o[i]), r: turn(P.r), u: turn(P.u), f: turn(P.f) };
+    };
+    const see = (p) => {
+      const d = sub(p, V.o);
+      return [V.r, V.u, V.f].map((a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2]);
+    };
+    const solve = (s, W) => arm(at(C, s * 0.2, 0.585, 0), W, norm(move(neg(B.u), B.r, s * 0.6)));
+    const spot = (o) => place({ o, r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] }).o;
+    const first = work(new Parts(), {});
+    if (first.lift) V.o = move(move(V.o, B.u, MATE.mouth[0] * first.lift), V.f, MATE.mouth[1] * first.lift);
+    for (let i = 0; i < 4; i++) for (const [n, s] of [['L', -1], ['R', 1]]) {
+      if (!first.wrist[n]) continue;
+      const d = sub(at(C, s * 0.2, 0.585, 0), spot(first.wrist[n]));
+      const l = Math.hypot(...d);
+      const over = l - (UPPER + LOWER) * 0.985;
+      if (over > 0) V.o = move(V.o, d, over / l);
+    }
+    const elbow = {};
+    for (const n of ['L', 'R']) {
+      const w = work(new Parts(), { ...elbow }).wrist[n];
+      if (w) elbow[n] = see(solve(n === 'L' ? -1 : 1, spot(w))[1].o);
+    }
+    const parts = new Parts();
+    const { wrist, hold } = work(parts, elbow);
+    for (const [n, s] of [['L', -1], ['R', 1]]) {
+      const [x, y, z] = MATE.idle;
+      const [U, L] = solve(s, wrist[n] ? spot(wrist[n]) : at(B, s * x, y, z));
+      put(`upper${n}`, 'upper', U);
+      put(`lower${n}`, 'lower', L);
+      if (wrist[n]) bones[`hand${n}`] = joint(L, 0, 0, LOWER);
+      else put(`hand${n}`, 'open', joint(L, 0, 0, LOWER));
+    }
+    for (const [name, P, tint] of parts.list) if (name !== 'sleeve') out.add(name, place(P), tint);
+    if (hold) bones.gun = place(hold);
+    return bones;
+  }
   const A = joint(B, 0.085, 0.585, 0.02, (q[9] + 10) * RAD);
   const G = joint(A, 0, 0, 0.27 - back, reload * 0.35, 0, -reload * 0.5);
   const g = gunModel(gun);
@@ -293,6 +339,22 @@ function drawBody(out, M, q, side, { man, tool, arms, reload, gun, back = 0, lie
   leftHand(out, G, fore, g.fore[2] < 0.1 ? 1 - Math.min(1, reload * 4) : 0);
   bones.gun = G;
   return bones;
+}
+const CALM = { kick: 0, kickYaw: 0, push: 0, strafe: 0, breath: 0, bob: 0, move: 0, run: 0, lower: 0, lean: 0 };
+function workOf(e, A, t, show) {
+  const heal = A.cure?.heal;
+  if (heal) return Object.assign((out, elbow) => drawMed(out, heal, elbow), { at: 'med' });
+  const id = !e.gun && e.melee?.id;
+  if (!id || !MELEE[id]) return null;
+  const { windup, recover } = MELEE[id];
+  const swing = e.swing ? { t: Math.max(0, e.swing.t + (t - 1) / 60), windup, recover } : null;
+  const raise = e.show && !swing ? { kind: 'blade', act: e.show.act, a: 1, b: show, w: 1, len: e.show.len } : null;
+  const pose = (out) => {
+    const { M } = drawViewMelee(out, id, { ...CALM, raise }, swing);
+    const [R, L] = out.list.filter(([n]) => n === 'hand.palm').map(([, H]) => H.o);
+    return { wrist: { R, L }, hold: M };
+  };
+  return Object.assign(pose, { at: 'blade' });
 }
 export function drawScav(out, e, t, A = newAnim(e)) {
   if (four(e)) return four(e)[2](out, e, t, A, strikeAt(e, t));
@@ -326,18 +388,28 @@ export function drawScav(out, e, t, A = newAnim(e)) {
       q[14] = from[14] * k;
     }
     const bones = drawBody(out, M, q, d.side, { ...look, arms: true, gone: d.gone, last, k: ease(0.26) });
-    if (!e.gun) return bones;
+    const blade = !e.gun && e.kind === 'player' && e.melee?.id;
+    if (!e.gun && !blade) return bones;
     const F = facing(x, key(d.type === 'lying' ? [[0, 0.3], [0.3, 0.05]] : [[0, 1.3], [0.2, 1.05], [0.5, 0.05]], T), y, d.from + d.side * 0.6);
     let G = joint(F, 0.15 + 0.4 * ease(0.5), 0, 0.35 + 0.25 * ease(0.5), key([[0, 0], [0.25, -0.7], [0.5, 0]], T), ease(0.5), key([[0, 0], [0.5, Math.PI / 2]], T));
     if (last?.gun) G = blendM(inside(facing(x, 0, y, d.from), last.gun), G, ease(0.34));
-    drawGun(out, G, e.gun.id);
+    if (blade) drawMelee(out, G, blade);
+    else drawGun(out, G, e.gun.id);
     return bones;
   }
   const yaw = e.pyaw + Math.atan2(Math.sin(e.yaw - e.pyaw), Math.cos(e.yaw - e.pyaw)) * t;
   const q = livePose(e, A, t);
   const T = e.reloadT + (1 - t) / 60;
-  const r = e.reloadT > 0 ? key([[0, 0], [0.4, 1]], Math.min(T, e.reloadDur - T)) * (0.78 + 0.22 * Math.sin(T * 9)) : 0;
+  const show = e.show ? Math.max(0, Math.min(1, (e.show.t + (t - 1) / 60) / e.show.len)) : 0;
+  const r = e.reloadT > 0 ? key([[0, 0], [0.4, 1]], Math.min(T, e.reloadDur - T)) * (0.78 + 0.22 * Math.sin(T * 9)) : e.show ? Math.sin(Math.PI * show) * 0.8 : 0;
   const M = size(facing(x, A.hop ?? 0, y, yaw));
+  const work = e.kind === 'player' && !e.downed ? workOf(e, A, t, show) : null;
+  if (work) {
+    const bones = drawBody(out, M, q, 1, { ...look, work });
+    A.last = { q, gun: bones.gun ? relative(M, bones.gun) : null };
+    for (const n of ['upperL', 'upperR', 'lowerL', 'lowerR']) A.last[n] = relative(bones.body, bones[n]);
+    return bones;
+  }
   if (!e.gun) {
     const bones = drawBody(out, M, q, 1, { ...look, arms: true });
     A.last = { q, gun: null };
