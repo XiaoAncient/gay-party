@@ -803,9 +803,10 @@ export class View {
     this.set({ clip: NOCLIP });
     for (const m of this.men) {
       if (!m.see) continue;
-      this.set({ skyMul: m.sky });
+      this.set({ skyMul: m.sky, shine: m.bones.fx?.shine ?? SHINE });
       this.drawParts(m.list, null, m.lo, this.gore ? m.wounds : null);
     }
+    this.set({ shine: SHINE });
     for (const g of this.gibs) {
       this.set({ skyMul: this.lightAt({ x: g.M.o[0], y: g.M.o[2] }) });
       this.drawParts(g.list, null, Math.hypot(g.M.o[0] - eye[0], g.M.o[2] - eye[2]) > 22 * this.zoom, g.wounds);
@@ -1104,31 +1105,36 @@ export class View {
       this.quad(c, mul(B.r, z), mul(B.u, z), 7, [6, 0.16, 0.1]);
       this.flushFx(this.common.vp);
     }
+    const breath = (F, a, b) => {
+      for (let i = 0; i < 22; i++) {
+        const u = (this.time * (2.2 + hash(i, 3)) + hash(i, 5)) % 1;
+        const z = (0.012 + 0.05 * u) * (0.8 + 0.5 * hash(i, 8)) * F.k;
+        const k = (1 - u) * F.k;
+        const c = a.map((q, j) => q + (b[j] - q) * u * F.k + (hash(i, j + 11) - 0.5) * 0.09 * u + (j === 1 ? 0.05 * u * u : 0));
+        this.quad(c, mul(B.r, z * 0.8), mul(B.u, z), 5, [2.6 * k, 1.0 * k, 0.24 * k], hash(i, 2) + this.time * 0.3);
+      }
+    };
+    for (const { see, bones: { fx } } of this.men) if (see && fx?.fire) breath(fx.fire, fx.fire.from, fx.fire.to);
+    this.flushFx(this.common.vp);
     if (view.dot && v.aim > 0.4 && !v.reload) {
       const k = (v.aim - 0.4) / 0.6;
       this.gl.depthRange(0, GUN_DEPTH);
       this.quad(pos(view.dot), mul(B.r, 0.001), mul(B.u, 0.001), 7, [6 * k, 0.16 * k, 0.1 * k]);
       this.flushFx(view.vp);
     }
-    if (view.mist && (this.mistT = (this.mistT ?? 0) - v.dt) <= 0 && v.dt > 0) {
+    this.mistT = (this.mistT ?? 0) - v.dt;
+    const mists = this.mistT <= 0 && v.dt > 0 ? [view.mist?.map(pos), ...this.men.map((q) => q.see && q.d < 12 && q.bones.fx?.mist)].filter(Boolean) : [];
+    if (mists.length) this.mistT = DRAW.mist.every;
+    for (const [a, b] of mists) {
       const m = DRAW.mist;
-      this.mistT = m.every;
-      const [a, b] = view.mist.map(pos);
       const k = Math.random();
       const [x, z, y] = a.map((q, i) => q + (b[i] - q) * k);
       const q = () => Math.random() - 0.5;
       this.bits.push({ kind: 2, a: m.a, x, y, z, vx: q() * 0.06, vy: q() * 0.06, vz: -0.03 - Math.random() * 0.05, s: m.size * (0.7 + Math.random() * 0.7), t: m.life, life: m.life, col: [0.3, 0.5, 0.55], g: 0, grow: 2 });
     }
     if (view.fire) {
-      const [a, b] = [view.fire.from, view.fire.to].map(pos);
       this.gl.depthRange(0, GUN_DEPTH);
-      for (let i = 0; i < 22; i++) {
-        const u = (this.time * (2.2 + hash(i, 3)) + hash(i, 5)) % 1;
-        const z = (0.012 + 0.05 * u) * (0.8 + 0.5 * hash(i, 8)) * view.fire.k;
-        const k = (1 - u) * view.fire.k;
-        const c = a.map((q, j) => q + (b[j] - q) * u * view.fire.k + (hash(i, j + 11) - 0.5) * 0.09 * u + (j === 1 ? 0.05 * u * u : 0));
-        this.quad(c, mul(B.r, z * 0.8), mul(B.u, z), 5, [2.6 * k, 1.0 * k, 0.24 * k], hash(i, 2) + this.time * 0.3);
-      }
+      breath(view.fire, pos(view.fire.from), pos(view.fire.to));
       this.flushFx(view.vp);
     }
     if (this.flash > 0) {

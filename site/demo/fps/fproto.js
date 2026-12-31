@@ -12,8 +12,8 @@ const PRESS = ['firePressed', 'crouch', 'prone', 'jump', 'lamp', 'use', 'reload'
 const HOLD = ['sprint', 'aiming', 'fire', 'useHeld'];
 const THROWS = ['frag', 'smoke', 'flash', 'molotov'];
 const SHOWS = ['draw', 'look'];
-const packShow = (s) => [index(SHOWS, s.act), r(s.t), r(s.len)];
-const cleanShow = (v) => (Array.isArray(v) && SHOWS[v[0]] && Number.isFinite(v[1]) && v[1] >= 0 && v[2] > 0 && v[2] < 20 ? { act: SHOWS[v[0]], t: Math.min(v[1], v[2]), len: v[2] } : null);
+const packShow = (s) => [index(SHOWS, s.act), r(s.t), r(s.len), (s.quick ? 1 : 0) + (s.empty ? 2 : 0)];
+const cleanShow = (v) => (Array.isArray(v) && SHOWS[v[0]] && Number.isFinite(v[1]) && v[1] >= 0 && v[2] > 0 && v[2] < 20 ? { act: SHOWS[v[0]], t: Math.min(v[1], v[2]), len: v[2], quick: (v[3] & 1) === 1, empty: (v[3] & 2) === 2 } : null);
 const USES = [...Object.keys(MEDS), ...Object.keys(REPAIR)];
 export function packCmd(c) {
   const out = { yaw: r5(c.yaw), pitch: r5(c.pitch), kick: r5(c.kick ?? 0), kickYaw: r5(c.kickYaw ?? 0), view: c.view };
