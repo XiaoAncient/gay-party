@@ -14,10 +14,11 @@ import { Talk } from './ftalk.js';
 import { CaseView } from './fcaseui.js';
 import { casesOf } from './fcase.js';
 import { CASE } from './fitems.js';
+import { TestView } from './ftest.js';
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 const TABS = [...PLACES.map((id) => [id, MAPS[id].name]), ['guide', '基礎知識']];
 const QUIET = ['repair', 'tab', 'upgrade', 'reroll', 'refine', 'craft', 'craftatt', 'craftmed', 'aid', 'dismantle', 'ins', 'unins', 'insback', 'rtab', 'fieldcraft'];
-const TITLE = { trade: '商人', bench: '工作檯', reload: '裝彈台', case: ITEMS[CASE.id].name, read: '地圖和筆記' };
+const TITLE = { trade: '商人', bench: '工作檯', reload: '裝彈台', case: ITEMS[CASE.id].name, read: '地圖和筆記', test: '測試房間' };
 export const reword = (s) =>
   s
     .replace(/ESC、E 或 Tab 關閉|ESC 或 E 關閉/, 'F、Tab 或 Esc 關閉')
@@ -73,6 +74,7 @@ export class Shop extends ShopUI {
     this.el.money.before(this.el.box);
     this.cases = new CaseView({ cell: (it, data) => this.cell({ uid: '', ...it }, data), say: (t, bad) => super.say(t, bad), sound: (k) => this.onCase?.(k), done: () => this.onCase?.('save') });
     this.cases.back = () => this.show('trade');
+    this.tests = new TestView({ cell: (it, data) => this.cell({ uid: '', ...it }, data), say: (t, bad) => super.say(t, bad) });
   }
   speak(words, asks = null) {
     this.words = words;
@@ -107,6 +109,15 @@ export class Shop extends ShopUI {
       if (this.el.money.textContent !== money) this.el.money.textContent = money;
       return this.cases.update(world, profile);
     }
+    if (this.open && this.mode === 'test') {
+      this.el.talk.hidden = this.el.box.hidden = true;
+      if (!world.test || world.player.dead) return this.close();
+      this.world = world;
+      const { god, ammo } = world.test;
+      const now = `無敵 ${god ? '開' : '關'}　子彈無限 ${ammo ? '開' : '關'}`;
+      if (this.el.money.textContent !== now) this.el.money.textContent = now;
+      return this.tests.update(world);
+    }
     super.update(world, profile);
     const on = this.open && this.mode === 'trade' && Boolean(profile);
     this.el.talk.hidden = this.el.box.hidden = !on;
@@ -138,6 +149,19 @@ export class Shop extends ShopUI {
       this.el.title.textContent = TITLE.case;
       this.el.help.textContent = 'F、Tab 或 Esc 關閉';
       this.el.body.replaceChildren(this.cases.el);
+      return;
+    }
+    if (mode === 'test') {
+      this.mode = mode;
+      this.root.hidden = false;
+      this.root.dataset.mode = mode;
+      this.sig = '';
+      this.hideTip();
+      super.say('');
+      this.tests.reset();
+      this.el.title.textContent = TITLE.test;
+      this.el.help.textContent = '這裡的東西帶不出去，存檔不會變。死了會在出生點重來。P、F、Tab 或 Esc 關閉，離開：Esc 選單的「離開測試房間」';
+      this.el.body.replaceChildren(this.tests.el);
       return;
     }
     if (mode !== 'read') return super.show(mode, sub);
@@ -197,7 +221,7 @@ export class Shop extends ShopUI {
     return box;
   }
   onClick(e) {
-    if (this.mode === 'case') return;
+    if (this.mode === 'case' || this.mode === 'test') return;
     const t = e.target.closest?.('[data-kind="rtab"]');
     if (!t) return super.onClick(e);
     e.preventDefault();

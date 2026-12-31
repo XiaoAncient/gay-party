@@ -105,6 +105,23 @@
 .deploy-panel .btns { display: flex; flex-wrap: wrap; gap: 8px; align-self: end; margin-top: 0.8em; }
 #deploy .go { padding: 0.55em 2.6em; font-size: 1.15em; }
 #deploy .no { color: #f0e8d0; background: #363a32; }
+#deploy .no:hover:enabled, #deploy #places button:hover:enabled { color: var(--ink); }
+
+#pass { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#pass[hidden] { display: none; }
+#pass input { width: 9em; font: inherit; color: #fff6da; background: #2c2f27; border: 3px solid var(--ink); border-radius: 2px; padding: 0.3em 0.6em; }
+#pass input:focus-visible { outline: 3px solid #fff6da; outline-offset: 1px; }
+#passmsg { min-height: 1.45em; color: #ff9a7a; }
+
+/* 測試房間的面板 */
+.test-row { display: flex; gap: 0.8em; margin-bottom: 0.9em; }
+.test-label { flex: none; width: 7.5em; padding-top: 0.3em; font-weight: 900; color: #ffd98a; }
+.test-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+#shop .test-btns button { padding: 0.28em 0.8em; color: #f0e8d0; background: #363a32; }
+#shop .test-btns button.on { color: var(--ink); background: var(--gold); }
+#shop .test-btns button:hover:enabled { color: var(--ink); background: #fff6da; }
+.test-note { max-width: 60em; margin-bottom: 0.7em; color: #d8cba4; }
+.test-grid { --c: 86px; display: grid; grid-template-columns: repeat(auto-fill, var(--c)); gap: var(--gap); margin-bottom: 0.9em; }
 
 /* 開箱 */
 #shop .case-btn { margin-left: auto; font-size: 0.95em; }

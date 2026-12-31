@@ -6,8 +6,15 @@ import { medbayRepair } from '../../src/sim/upgrades.js';
 import { UPGRADES, upgradeBonus } from '../../src/data/upgrades.js';
 import { previewExtracts } from '../../src/sim/raid.js';
 import { CASE } from './fitems.js';
+import { TEST } from './fdata.js';
 import { ITEMS } from '../../src/data/items.js';
 export const randomSeed = () => (crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff) || 1;
+export function passHash(s) {
+  let h = 0x811c9dc5;
+  for (const c of `mist-forest-fps-test:${s.trim()}`) h = Math.imul(h ^ c.codePointAt(0), 0x01000193) >>> 0;
+  return h;
+}
+export const passOk = (s) => typeof s === 'string' && s.length <= 32 && passHash(s) === TEST.pass;
 function lean(profile) {
   delete profile.heist;
   delete profile.train;

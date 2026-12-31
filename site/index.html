@@ -51,7 +51,9 @@
     <p id="about"></p>
     <p class="worth" id="gear"></p>
     <p id="intel"></p>
-    <div class="btns"><button class="go" id="leave">出發</button><button class="no" id="stay">先不要</button></div>
+    <div class="btns"><button class="go" id="leave">出發</button><button class="no" id="stay">先不要</button><button class="no" id="testgo">測試房間</button></div>
+    <form id="pass" hidden autocomplete="off"><label for="passbox">測試房間的密碼</label><input id="passbox" type="password" maxlength="32" autocomplete="off"><button class="no">進入</button></form>
+    <p id="passmsg" role="status"></p>
     <section id="netbox" hidden></section>
   </div>
 </div>
@@ -65,6 +67,7 @@
     <div class="row"><label for="quality">畫質</label><select id="quality"></select></div>
     <button id="go">載入中</button>
     <button id="again" hidden>放棄這一局</button>
+    <button id="retest" hidden>測試房間重新開始</button>
     <button id="spect" hidden>看隊友</button>
     <div id="unsure" hidden><button id="retry">再讀一次</button><button id="temp">先用新的存檔玩</button></div>
     <section>

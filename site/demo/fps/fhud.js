@@ -269,6 +269,7 @@ export class Hud {
       this.text('cash', `${(v.money ?? 0).toLocaleString()} 元`);
       this.text('range', this.range(w));
     } else this.raid(w);
+    if (w.test) this.text('range', this.range(w));
     this.ruler((((v.yaw * 180) / Math.PI + 90) % 360 + 360) % 360, p, w);
     this.text('place', placeName(w));
     const age = (list) => {
@@ -286,6 +287,11 @@ export class Hud {
     this.set('hintlow', v.target?.kind === 'dummy', (q) => $('hint').classList.toggle('low', q));
   }
   raid(w) {
+    if (w.test) {
+      const on = [w.test.god && '無敵', w.test.ammo && '子彈無限', w.test.see && '全亮'].filter(Boolean).join('、');
+      this.text('time', `測試房間　P 打開面板${on ? `\n${on}` : ''}`);
+      return this.map.draw(w, this.pings);
+    }
     const left = Math.ceil(timeLeft(w));
     if (w.zones) this.sewer(w, left);
     this.text('time', `剩餘 ${clock(left)}`);

@@ -25,10 +25,11 @@ import { cancelUse } from '../../src/sim/medical.js';
 import { addItem, makeItem, takeAmmo } from '../../src/sim/inventory.js';
 import { dropToGround, findInteractable, putInStash } from '../../src/sim/containers.js';
 import { RANGE_ARMORS } from '../../src/sim/profile.js';
+import { createTestRoom, respawnTester } from '../../src/sim/testroom.js';
 import { hasStim, isNeedle } from '../../src/sim/stims.js';
 import { NOISE, PLAYER, VISION } from '../../src/config.js';
 import { ENEMIES } from '../../src/data/enemies.js';
-import { BODY, DT, FREE_KIT, GORE, GUNPLAY, GUN_KG, IMPULSE, JUMP, LAMP_OFF, MOVES, NET, NIGHT, PRESS, RANGE, RECOIL, RELOAD, SHAPES, SHOVE, TUNE, WHIZ } from './fdata.js';
+import { BODY, DT, FREE_KIT, GORE, GUNPLAY, GUN_KG, IMPULSE, JUMP, LAMP_OFF, MOVES, NET, NIGHT, PRESS, RANGE, RECOIL, RELOAD, SHAPES, SHOVE, TEST, TUNE, WHIZ } from './fdata.js';
 import { pushOut, vaultSpot } from './fsolid.js';
 import { sitesOf } from './fmine.js';
 import { cityRoofs, citySites } from './fcity.js';
@@ -63,16 +64,32 @@ export function createSafe(profile, seed, { tune = TUNE, cls = 0 } = {}) {
   w.map.home = true;
   rows.forEach((r, y) => [...r].forEach((_, x) => (roof[(y + w.home.y) * w.map.w + x + w.home.x] = 1)));
   w.merchant.type = 'merchant';
+  dress(w.merchant);
+  oneDummy(w, w.home.x + RANGE.at[0], w.home.y + RANGE.at[1], cls);
+  return dressUp(w, seed, tune, null, roof);
+}
+function oneDummy(w, x, y, cls) {
   for (const t of w.targets.splice(1)) {
     w.entities.splice(w.entities.indexOf(t), 1);
     w.byId.delete(t.id);
   }
   const [t] = w.targets;
-  for (const e of [w.merchant, t]) dress(e);
-  const [x, y] = [w.home.x + RANGE.at[0], w.home.y + RANGE.at[1]];
+  dress(t);
   Object.assign(t, { x, y, px: x, py: y, angle: Math.PI, pangle: Math.PI });
   dummyArmor(w, cls);
-  return dressUp(w, seed, tune, null, roof);
+}
+export function createTest(seed, { tune = TUNE, loadout = FREE_KIT, upgrades, cls = 0 } = {}) {
+  const w = createTestRoom(seed, { loadout, upgrades });
+  w.range = TEST.range;
+  oneDummy(w, ...TEST.dummy, cls);
+  w.pals = [];
+  return dressUp(w, seed, tune, null, findRoofs(w.map, [{ name: 'plant', ...TEST.hall }]));
+}
+export function respawn(w, { loadout = FREE_KIT, upgrades } = {}) {
+  w.pals.push(w.player);
+  const p = dressPlayer(respawnTester(w, { loadout, upgrades }));
+  collect(w);
+  return p;
 }
 export function dummyArmor(w, cls) {
   const [t] = w.targets;
@@ -81,7 +98,7 @@ export function dummyArmor(w, cls) {
 }
 export function facingThing(w, p) {
   const t = findInteractable(w, p);
-  return t || !w.safehouse || !inRange(w, p) ? t : { kind: 'dummy', cls: w.targets[0].armor?.cls ?? 0, max: RANGE_ARMORS.length - 1 };
+  return t || !inRange(w, p) ? t : { kind: 'dummy', cls: w.targets[0].armor?.cls ?? 0, max: RANGE_ARMORS.length - 1 };
 }
 export function dressUp(w, seed, tune, at, roof = findRoofs(w.map, w.buildings)) {
   sitesOf(w.map, w.mapDef?.id, w.buildings);
@@ -167,6 +184,7 @@ export function stepAll(w, cmds) {
   for (const o of w.players.slice()) if (o.result?.extracted) removePlayer(w, o.id);
   if (w.entities.length !== w.count) collect(w);
   for (const e of w.enemies) follow(w, e);
+  if (w.test) for (const e of w.entities) if (e.kind === 'player' && e.dead) e.deadT += DT;
   for (const p of w.players) shove(w, p);
   tuck(w, w.players);
   translate(w);
@@ -431,7 +449,7 @@ export function stepBody(w, p, c, move) {
     p.laid = false;
     if (p.prone) c = { ...c, prone: true, crouch: false };
   }
-  if (c.use && w.safehouse) {
+  if (c.use && w.range) {
     const f = facingThing(w, p);
     if (f?.kind === 'dummy') {
       const cls = (f.cls + (c.sprint ? f.max : 1)) % (f.max + 1);
@@ -900,7 +918,7 @@ function died(w, v, e) {
   const head = Boolean(shot && v.at.head);
   if (e.kind === 'player') {
     w.out.push({ type: 'lose', to: e.id });
-    if (w.players.length < 2 && !w.pve) return;
+    if (w.players.length < 2 && !w.pve && !w.test) return;
   }
   e.death = deathOf(w, e, b, head, v.gibbed);
   w.out.push({ type: 'kill', id: e.id, by: v.by, name: e.name, kind: e.type, beast: Boolean(e.beast), x: e.x, y: e.y, death: e.death.type, gone: e.death.gone, dir: { ...b.d }, head, gun: b.gun });

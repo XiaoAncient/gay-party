@@ -34,7 +34,7 @@ const sl = Math.hypot(...LOOK.sun);
 export const SUN = LOOK.sun.map((v) => v / sl);
 const COMMON = `
 ${VEC('SUN', SUN)}${VEC('MOON', LOOK.moon)}${VEC('SKYUP', LOOK.skyUp)}${VEC('SKYDN', LOOK.skyDown)}${VEC('ROOM', LOOK.room)}${VEC('HOMEC', LOOK.home)}${VEC('ZEN', LOOK.zenith)}${VEC('HOR', LOOK.horizon)}${VEC('CLOUD', LOOK.cloud)}${VEC('HAZE', LOOK.haze)}${VEC('LAMP', LOOK.lamp)}${VEC('FLASH', LOOK.flash)}
-uniform vec3 eye; uniform float home; uniform float far; uniform float time; uniform sampler2D noise;
+uniform vec3 eye; uniform float home; uniform float day; uniform float far; uniform float time; uniform sampler2D noise;
 uniform vec4 beam; uniform vec3 beamF; uniform vec3 beamO; uniform vec4 pts[6];
 vec3 gP;
 float lamp(vec3 p){ vec3 v=p-eye; float d=length(v); float k=d/beam.x; float a=k<0.6?mix(1.0,${n2(NIGHT.keep[0])},k/0.6):mix(${n2(NIGHT.keep[0])},${n2(NIGHT.keep[1])},min(1.0,(k-0.6)/0.4));
@@ -44,7 +44,7 @@ vec3 glow(vec3 N,float flat1){
   for(int i=0;i<6;i++){ if(pts[i].w<=0.0) continue; vec3 v=pts[i].xyz-gP; float d2=dot(v,v); c+=FLASH*pts[i].w*max(flat1,mix(0.3,1.0,smoothstep(0.1,0.16,dot(N,v)*inversesqrt(d2+1e-4))))/(1.0+d2*0.3); }
   return c; }
 vec3 lights(vec3 N){ float k=smoothstep(0.30,0.34,dot(N,normalize(beamO-gP))); return LAMP*lamp(gP)*mix(${n2(INK.shade)},1.0,k)+glow(N,0.0); }
-vec3 ambient(vec3 N,float sky){ return (mix(SKYDN,SKYUP,step(0.3,N.y))+MOON*step(0.25,dot(N,SUN)))*sky*sky+ROOM+HOMEC*home*sky*sky*(N.y>0.4?1.0:N.y<-0.4?0.5:dot(N,SUN)>0.15?0.8:0.6); }
+vec3 ambient(vec3 N,float sky){ return (mix(SKYDN,SKYUP,step(0.3,N.y))+MOON*step(0.25,dot(N,SUN)))*sky*sky+ROOM+HOMEC*(home*sky*sky+day)*(N.y>0.4?1.0:N.y<-0.4?0.5:dot(N,SUN)>0.15?0.8:0.6); }
 vec3 fog(vec3 col,vec3 p){ float t=distance(p,eye)/far; float low=exp(-max(0.0,(eye.y+p.y)*0.5)*0.12); return mix(col,HAZE,1.0-exp(-pow(t*1.55,1.7)*mix(0.7,1.0,low))); }
 float lum(vec3 c){ return dot(c,vec3(0.3,0.59,0.11)); }
 vec3 tone(sampler2DArray t,vec3 u,float l){ vec3 a=textureLod(t,u,9.0).rgb; float m=lum(a); float d=lum(textureLod(t,u,l).rgb)/max(m,1e-3); return mix(vec3(m),a,${n2(INK.color)})*(d<${n2(INK.dark[0])}?${n2(INK.dark[1])}:d>${n2(INK.light[0])}?${n2(INK.light[1])}:1.0); }
