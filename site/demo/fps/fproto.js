@@ -1,7 +1,8 @@
 
 import { cleanEvents } from '../../src/net/events.js';
 import { cleanName, cleanText } from '../../src/net/protocol.js';
-import { MEDS, REPAIR, WEAPONS } from '../../src/data/items.js';
+import { ATTACHMENTS, MEDS, REPAIR, WEAPONS } from '../../src/data/items.js';
+import { ATT_SLOTS } from '../../src/data/attachments.js';
 import { ENEMIES } from '../../src/data/enemies.js';
 import { PITCH_MAX, emptyCmd } from './fsim.js';
 const num = (v, a, b, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d);
@@ -61,9 +62,17 @@ export function holdCmd(c) {
 const DEATHS = ['back', 'front', 'spin', 'slow', 'crumple', 'sitback', 'stumble', 'thrown', 'slump', 'lying', 'beast'];
 const PARTS = ['head', 'torso', ...['upper', 'lower', 'thigh', 'shin'].flatMap((k) => [`${k}L`, `${k}R`])];
 const index = (list, v) => Math.max(0, list.indexOf(v));
+const ATTS = Object.keys(ATTACHMENTS).filter((k) => !ATTACHMENTS[k].types?.includes('helmet'));
+const packAtt = (e) => (e.kind === 'player' && e.gun?.att ? Object.values(e.gun.att).map((id) => ATTS.indexOf(id)).filter((i) => i >= 0) : null) || null;
+function cleanAtt(v) {
+  if (!Array.isArray(v)) return null;
+  const out = {};
+  for (const i of v.slice(0, ATT_SLOTS.length)) if (Number.isInteger(i) && ATTS[i]) out[ATTACHMENTS[ATTS[i]].slot] = ATTS[i];
+  return Object.keys(out).length ? out : null;
+}
 export function packBody(e) {
   const on = [e.prone, e.down || (e.kind === 'player' && e.prone), e.hot, e.lamp, e.crouching, e.reloadEmpty, Boolean(e.reviving)];
-  const out = [e.id, on.reduce((n, v, i) => n + (v ? 1 << i : 0), 0), r(e.leanOff ?? 0), r(e.hop ?? 0), r(Math.max(0, e.reloadT ?? 0)), r(e.reloadDur ?? 1), r(e.heed ?? 0), e.using && USES.includes(e.using.id) ? [index(USES, e.using.id), r(e.using.t), r(e.using.total)] : 0, e.show ? packShow(e.show) : 0];
+  const out = [e.id, on.reduce((n, v, i) => n + (v ? 1 << i : 0), 0), r(e.leanOff ?? 0), r(e.hop ?? 0), r(Math.max(0, e.reloadT ?? 0)), r(e.reloadDur ?? 1), r(e.heed ?? 0), e.using && USES.includes(e.using.id) ? [index(USES, e.using.id), r(e.using.t), r(e.using.total)] : 0, e.show ? packShow(e.show) : 0, packAtt(e)];
   if (e.dead) {
     const d = e.death;
     out.push(r(e.deadT ?? 0), d ? [index(DEATHS, d.type), r(d.yaw), r(d.from), d.side, index(PARTS, d.part), d.gone.map((g) => index(PARTS, g))] : null);
@@ -80,9 +89,10 @@ export function cleanBody(v) {
   const u = v[7];
   out.using = Array.isArray(u) && USES[u[0]] && u[2] > 0 ? { id: USES[u[0]], t: num(u[1], 0, 60), total: num(u[2], 0.1, 60, 1) } : null;
   out.show = cleanShow(v[8]);
-  if (v.length > 9) {
-    const d = Array.isArray(v[10]) ? v[10] : [];
-    out.deadT = num(v[9], 0, 9999);
+  out.att = cleanAtt(v[9]);
+  if (v.length > 10) {
+    const d = Array.isArray(v[11]) ? v[11] : [];
+    out.deadT = num(v[10], 0, 9999);
     out.death = {
       type: DEATHS[d[0]] ?? 'back', yaw: num(d[1], -7, 7), from: num(d[2], -7, 7), side: d[3] === -1 ? -1 : 1, part: PARTS[d[4]] ?? 'torso',
       gone: (Array.isArray(d[5]) ? d[5].slice(0, 4) : []).map((i) => PARTS[i]).filter((g) => g && g !== 'torso'),

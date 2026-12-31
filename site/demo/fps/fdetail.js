@@ -66,7 +66,7 @@ export function longDetail(p, s) {
     for (const q of Q) slab(g, q, w, 0.0185, z0 + 0.004, 0.0198, z1 - 0.004, 0.0005, 0);
     g.set('gunmetal', (s.recCol ?? s.col).map((c) => c * 1.14));
     slab(g, -1, w, 0.0245, z0 + 0.018, y1 - 0.01, z1 - 0.02, 0.0013, 0.0005);
-    slab(g, 1, w, 0.0245, 0.112, y1 - 0.01, z1 - 0.016, 0.0013, 0.0005);
+    if (z1 > 0.14) slab(g, 1, w, 0.0245, 0.112, y1 - 0.01, z1 - 0.016, 0.0013, 0.0005);
     slab(g, 1, w, 0.0245, z0 + 0.018, y1 - 0.01, 0.012, 0.0013, 0.0005);
     g.set('gunmetal', INK);
     for (let i = 0; i < 3; i++) slab(g, -1, w + 0.0012, 0.029 + i * 0.0052, z0 + 0.03, 0.0305 + i * 0.0052, z0 + 0.075, 0.0004, 0);
@@ -157,7 +157,7 @@ export function longDetail(p, s) {
   }
   stockDetail(g, s);
   magDetail(p.mag, s);
-  if (s.scope) scopeDetail(g, s.scope[0], s.scope[1]);
+  if (s.scope) scopeDetail(p.glass, s.scope[0], s.scope[1]);
 }
 function stockDetail(g, s) {
   const back = s.rec[0];

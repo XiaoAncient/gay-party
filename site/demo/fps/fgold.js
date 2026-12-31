@@ -282,9 +282,9 @@ function military(p, s) {
   g.tube([[h1 - 0.004, s.br * 1.3], [h1 + 0.002, s.br * 1.38], [s.bz - 0.008, s.br * 1.3], [s.bz - 0.002, s.br * 1.2]], 16, 0, s.by);
   g.set('gunmetal', INK);
   for (let i = 0; i < 5; i++) hoop(g, s.by, h1 + 0.03 + i * 0.024, s.br * 1.3, 0.004, 0.0004, 16);
-  g.set('gilt', PALE);
+  p.muz.set('gilt', PALE);
   const m = s.br * 1.7;
-  for (const z of [0.002, 0.052]) g.box(-m - 0.0016, s.by - s.br * 1.45 - 0.0016, s.bz + z, m + 0.0016, s.by + s.br * 1.45 + 0.0016, s.bz + z + 0.007, 0.001);
+  for (const z of [0.002, 0.052]) p.muz.box(-m - 0.0016, s.by - s.br * 1.45 - 0.0016, s.bz + z, m + 0.0016, s.by + s.br * 1.45 + 0.0016, s.bz + z + 0.007, 0.001);
   const [ez, ey] = [-0.03, 0.036];
   g.set('gilt', GOLD);
   for (const d of Q) for (let i = 0; i < 6; i++) {
@@ -576,6 +576,6 @@ export function goldParts(p, s, id) {
   if (Geo.lod > 1 || !THEME[id]) return;
   THEME[id](p, s);
   if (!s.rec) return;
-  if (s.scope) scopeTrim(p.body, ...s.scope);
+  if (s.scope) scopeTrim(p.glass, ...s.scope);
   else topTrim(p.body, s.rail - 0.006, s.rec[0] + 0.02, s.hg[0] === 'rail' ? s.hg[2] - 0.01 : s.rec[1] - 0.01);
 }

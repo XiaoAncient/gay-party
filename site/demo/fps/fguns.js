@@ -4,6 +4,7 @@ import { copy } from './fplants.js';
 import { baseDetail, crossDetail, longDetail, pistolDetail, revolverDetail } from './fdetail.js';
 import { goldParts, mistGun, scopeTrim } from './fgold.js';
 import { DRUM, GUNS, SPECS } from './fspec.js';
+import { WEAPONS } from '../../src/data/items.js';
 const BLACK = [0.3, 0.3, 0.32];
 const DARK = [0.2, 0.2, 0.22];
 const TAN = [0.98, 0.84, 0.62];
@@ -14,20 +15,35 @@ function rail(g, y, z0, z1, x = 0) {
 }
 const screw = (g, x, y, z, r = 0.003) => g.loft([[0, 1], [0.0012, 0.9]].map(([d, k]) => ring(0, 0, 0, r * k, r * k, 2, 8).map(([a, b]) => [x + Math.sign(x) * d, y + a, z + b])));
 const SIGHT = 0.03;
-function irons(g, y, z0, z1, ghost = false) {
+function irons(g, y, z0, z1, ghost = false, p = {}) {
   g.set('gunmetal', DARK);
   g.box(-0.012, y - 0.004, z0 - 0.012, 0.012, y + 0.01, z0 + 0.014, 0.002);
+  g.box(-0.008, y - 0.006, z1 - 0.008, 0.008, y + 0.008, z1 + 0.008, 0.002);
+  if (!p.iron) return void (rear(g, y, z0, ghost), front(g, y, z1));
+  for (const k of ['iron', 'fold']) p[k].set('gunmetal', DARK);
+  rear(p.iron, y, z0, ghost);
+  front(p.iron, y, z1);
+  folded(p.fold, y + 0.009, z0, 1, () => rear(p.fold, y, z0, ghost));
+  folded(p.fold, y + 0.007, z1, -1, () => front(p.fold, y, z1));
+}
+function folded(g, y, z, dir, draw) {
+  g.M = { o: [0, y + dir * z, z - dir * y], r: [1, 0, 0], u: [0, 0, dir], f: [0, -dir, 0] };
+  draw();
+  g.M = null;
+}
+function rear(g, y, z0, ghost) {
   if (ghost) g.loft([[z0 - 0.003, 0.0062], [z0 - 0.003, 0.0095], [z0 + 0.003, 0.0095], [z0 + 0.003, 0.0062]].map(([z, r]) => ring(0, y + SIGHT, z, r, r, 2, 18)), { cap: false });
   else {
     g.box(-0.012, y + 0.008, z0 - 0.003, 0.012, y + 0.02, z0 + 0.003, 0.0008);
     for (const s of [-1, 1]) g.box(s * 0.0078 - 0.0042, y + 0.02, z0 - 0.003, s * 0.0078 + 0.0042, y + 0.03, z0 + 0.003, 0.0008);
   }
-  g.box(-0.008, y - 0.006, z1 - 0.008, 0.008, y + 0.008, z1 + 0.008, 0.002);
+}
+function front(g, y, z1) {
   g.box(-0.0014, y + 0.006, z1 - 0.003, 0.0014, y + SIGHT, z1 + 0.003, 0.0004);
   for (const s of [-1, 1]) g.extrude([[z1 - 0.004, y + 0.006], [z1 + 0.004, y + 0.006], [z1 + 0.003, y + 0.034], [z1 - 0.003, y + 0.034]], s * 0.0125 - 0.0012, s * 0.0125 + 0.0012, 0.0004);
 }
 function rifle() {
-  const p = { body: new Geo(9000), mag: new Geo(), bolt: new Geo() };
+  const p = { body: new Geo(9000), mag: new Geo(), bolt: new Geo(), iron: new Geo(), fold: new Geo(), muz: new Geo(), stub: new Geo() };
   const g = p.body;
   g.set('gunmetal', BLACK);
   g.extrude([[-0.135, 0.02], [0.175, 0.02], [0.178, 0.052], [0.15, 0.058], [-0.12, 0.058], [-0.138, 0.05]], -0.0185, 0.0185, 0.004);
@@ -48,9 +64,9 @@ function rifle() {
   rail(g, 0.056, -0.125, 0.45);
   g.set('gunmetal', DARK);
   g.tube([[0.44, 0.0085], [0.62, 0.0085], [0.622, 0.0075], [0.655, 0.0075]], 14, 0, 0.034);
-  g.tube([[0.652, 0.0112], [0.655, 0.0118], [0.672, 0.0118], [0.674, 0.0105], [0.678, 0.0105], [0.68, 0.0118], [0.722, 0.0118], [0.725, 0.0105], [0.725, 0.005], [0.7, 0.005]], 14, 0, 0.034);
-  g.set('gunmetal', [0.05, 0.05, 0.05]);
-  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) g.box(s * 0.0117 - 0.0006, 0.03, 0.684 + i * 0.012, s * 0.0117 + 0.0006, 0.038, 0.691 + i * 0.012, 0);
+  p.muz.set('gunmetal', DARK).tube([[0.652, 0.0112], [0.655, 0.0118], [0.672, 0.0118], [0.674, 0.0105], [0.678, 0.0105], [0.68, 0.0118], [0.722, 0.0118], [0.725, 0.0105], [0.725, 0.005], [0.7, 0.005]], 14, 0, 0.034);
+  p.muz.set('gunmetal', [0.05, 0.05, 0.05]);
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) p.muz.box(s * 0.0117 - 0.0006, 0.03, 0.684 + i * 0.012, s * 0.0117 + 0.0006, 0.038, 0.691 + i * 0.012, 0);
   g.set('polymer', BLACK);
   g.extrude([[-0.022, -0.012], [-0.078, -0.012], [-0.088, -0.03], [-0.082, -0.05], [-0.108, -0.118], [-0.066, -0.13], [-0.045, -0.075], [-0.03, -0.04]], -0.0135, 0.0135, 0.006);
   g.extrude([[-0.025, -0.017], [-0.02, -0.045], [0.0, -0.052], [0.055, -0.052], [0.066, -0.046], [0.066, -0.05], [0.055, -0.0555], [-0.002, -0.0555], [-0.025, -0.048], [-0.031, -0.02]], -0.005, 0.005, 0.0012);
@@ -62,9 +78,9 @@ function rifle() {
   g.set('leather', [0.24, 0.24, 0.25]);
   g.extrude([[-0.411, -0.082], [-0.411, 0.058], [-0.426, 0.052], [-0.428, -0.076]], -0.0185, 0.0185, 0.005);
   g.set('polymer', DARK);
-  g.loft([[0.0, 0.013], [-0.02, 0.0125], [-0.055, 0.0135], [-0.07, 0.012]].map(([y, r]) => flatRing(0, y + 0.002, 0.405 + y * 0.12, r, r * 1.1, 2.4, 14)));
+  p.stub.set('polymer', DARK).loft([[0.0, 0.013], [-0.02, 0.0125], [-0.055, 0.0135], [-0.07, 0.012]].map(([y, r]) => flatRing(0, y + 0.002, 0.405 + y * 0.12, r, r * 1.1, 2.4, 14)));
   g.box(-0.05, 0.02, 0.36, -0.0255, 0.046, 0.43, 0.004);
-  irons(g, 0.064, -0.1, 0.43);
+  irons(g, 0.064, -0.1, 0.43, false, p);
   g.set('cloth', [0.5, 0.45, 0.33]);
   g.box(-0.021, -0.01, -0.35, -0.018, 0.02, -0.33, 0.001);
   const m = p.mag.set('polymer', DARK);
@@ -87,7 +103,7 @@ function rifle() {
   return p;
 }
 function smg() {
-  const p = { body: new Geo(6000), mag: new Geo(), bolt: new Geo() };
+  const p = { body: new Geo(6000), mag: new Geo(), bolt: new Geo(), iron: new Geo(), fold: new Geo(), muz: new Geo() };
   const g = p.body;
   g.set('gunmetal', BLACK);
   g.loft([[-0.135, 0.8], [-0.13, 1], [0.2, 1], [0.205, 0.9]].map(([z, k]) => ring(0, 0.032, z, 0.019 * k, 0.027 * k, 3, 14)));
@@ -97,11 +113,17 @@ function smg() {
   g.extrude([[-0.012, -0.01], [-0.062, -0.01], [-0.095, -0.115], [-0.055, -0.125]], -0.0135, 0.0135, 0.006);
   g.extrude([[-0.012, -0.012], [-0.006, -0.05], [0.055, -0.05], [0.06, -0.012], [0.066, -0.012], [0.06, -0.055], [-0.01, -0.055], [-0.018, -0.012]], -0.004, 0.004, 0.001);
   g.set('gunmetal', DARK);
-  g.tube([[0.3, 0.008], [0.4, 0.008], [0.4, 0.0125], [0.425, 0.0125]], 12, 0, 0.034);
+  g.tube([[0.3, 0.008], [0.4, 0.008]], 12, 0, 0.034);
+  p.muz.set('gunmetal', DARK).tube([[0.4, 0.008], [0.4, 0.0125], [0.425, 0.0125]], 12, 0, 0.034);
   for (const s of [-1, 1]) g.box(s * 0.017 - 0.003, 0.028, -0.33, s * 0.017 + 0.003, 0.038, -0.12, 0.002);
   g.extrude([[-0.325, 0.05], [-0.325, -0.06], [-0.34, -0.065], [-0.342, 0.055]], -0.02, 0.02, 0.004);
-  g.extrude([[0.285, 0.05], [0.3, 0.05], [0.296, 0.092], [0.29, 0.092]], -0.0022, 0.0022, 0.0006);
-  for (const s of [-1, 1]) g.box(s * 0.009 - 0.0025, 0.056, -0.05, s * 0.009 + 0.0025, 0.096, -0.04, 0.001);
+  const post = (g) => g.extrude([[0.285, 0.05], [0.3, 0.05], [0.296, 0.092], [0.29, 0.092]], -0.0022, 0.0022, 0.0006);
+  const ears = (g) => [-1, 1].forEach((s) => g.box(s * 0.009 - 0.0025, 0.056, -0.05, s * 0.009 + 0.0025, 0.096, -0.04, 0.001));
+  for (const k of ['iron', 'fold']) p[k].set('gunmetal', DARK);
+  post(p.iron);
+  ears(p.iron);
+  folded(p.fold, 0.053, 0.2925, -1, () => post(p.fold));
+  folded(p.fold, 0.0605, -0.045, -1, () => ears(p.fold));
   p.mag.set('gunmetal', DARK);
   p.mag.loft([0, 0.5, 1].map((t) => flatRing(0, -0.03 - t * 0.17, 0.125 + t * t * 0.02, 0.0105, 0.02, 6, 16)));
   lips(p.mag, -0.0298, 0.125, 0.0105, 0.02);
@@ -317,7 +339,7 @@ function handguard(g, s, only) {
   } else loft(6, kind === 'wood' ? 2.8 : 2.3, (t) => (kind === 'wood' ? 1 - t * 0.1 : 1 - 0.05 * Math.cos(t * Math.PI * 6)));
 }
 function longGun(s, id) {
-  const p = Object.fromEntries(s.parts.map((n) => [n, new Geo(n === 'body' ? 9000 : 3000)]));
+  const p = Object.fromEntries(GUNS[id].parts.filter((n) => n !== 'ext').map((n) => [n, new Geo(n === 'body' ? 9000 : 3000)]));
   const g = p.body;
   const [z0, z1, y0, y1, w, shape] = s.rec;
   const steel = () => g.set('gunmetal', s.recCol ?? (s.own && s.wood && !s.woodHg ? [0.34, 0.34, 0.35] : s.col));
@@ -377,7 +399,7 @@ function longGun(s, id) {
     g.set('gunmetal', DARK);
     bar(g, -w * 0.55, s.cock[1], z1 - 0.06, s.cock[0] + 0.03, 0.0085, 12);
   }
-  muzzle(g, s);
+  muzzle(p.muz ?? g, s);
   handguard(p.pump ?? p.barrel ?? g, s);
   if (s.mag.kind === 'tube') {
     g.set('gunmetal', [0.22, 0.22, 0.23]);
@@ -436,9 +458,11 @@ function longGun(s, id) {
   }
   const top = p.barrel ?? g;
   if (s.scope) {
-    scope(g, s.scope[0], s.scope[1]);
-    g.set('gunmetal', BLACK);
-    g.box(-0.012, y1 - 0.004, s.scope[1] + 0.06, 0.012, s.scope[0] - 0.035, s.scope[1] + 0.185, 0.003);
+    scope(p.glass, s.scope[0], s.scope[1]);
+    const end = s.hinge ? z1 : s.scope[1] + 0.195;
+    p.glass.set('gunmetal', BLACK).box(-0.012, s.rail - 0.004, s.scope[1] + 0.06, 0.012, s.scope[0] - 0.035, end - 0.01, 0.003);
+    g.set('gunmetal', BLACK).box(-0.012, y1 - 0.004, s.scope[1] + 0.05, 0.012, s.rail - 0.004, end, 0.0015);
+    rail(g, s.rail - 0.006, s.scope[1] + 0.05, end);
   } else {
     if (p.lid) {
       topCover(p.lid, g, s);
@@ -450,10 +474,7 @@ function longGun(s, id) {
       top.set('gunmetal', DARK);
       top.box(-0.006, s.by, b - 0.009, 0.006, s.rail + 0.004, b + 0.009, 0.002);
     }
-    if (top === g) irons(g, s.rail, a, b, s.ghost);
-    else {
-      irons(top, s.rail, a + 0.06, b);
-    }
+    irons(top, s.rail, top === g ? a : a + 0.06, b, s.ghost, p);
   }
   if (s.handle) {
     g.set('gunmetal', s.col);
@@ -465,7 +486,7 @@ function longGun(s, id) {
     g.extrude([[0.2, 0.066], [0.21, 0.075], [0.22, 0.066]], -0.004, 0.03, 0.001);
     g.box(0.028, 0.03, 0.12, 0.045, 0.045, 0.24, 0.005);
   }
-  if (s.foreGrip) grip(g, s.hg[5] - s.hg[4], Math.min(s.hg[2] - 0.05, 0.4));
+  if (s.foreGrip) grip(p.stub ?? g, s.hg[5] - s.hg[4], Math.min(s.hg[2] - 0.05, 0.4));
   if (s.shield) for (let i = 0; i < 5; i++) shellAt(g, -0.0325, 0.004, 0.014 + i * 0.0275, true);
   if (s.stripes) {
     g.set('polymer', [0.08, 0.08, 0.08]);
@@ -590,7 +611,7 @@ function revolver(s) {
   return p;
 }
 function crossbow(s, id) {
-  const p = { body: new Geo(6000), string: new Geo(400), arrow: new Geo(800) };
+  const p = { body: new Geo(6000), string: new Geo(400), arrow: new Geo(800), iron: new Geo(), fold: new Geo() };
   const g = p.body;
   const wood = () => (s.steel ? g.set('gunmetal', s.wood) : g.set('plank', s.wood));
   wood();
@@ -610,7 +631,8 @@ function crossbow(s, id) {
   g.tube([[z + 0.03, 0.004], [z + 0.07, 0.004]], 8, -0.018, 0.0);
   g.tube([[z + 0.03, 0.004], [z + 0.07, 0.004]], 8, 0.018, 0.0);
   rail(g, 0.052, -0.095, -0.025);
-  irons(g, 0.058, -0.07, z - 0.03);
+  irons(g, 0.058, -0.07, z - 0.03, false, p);
+  for (const q of [-1, 1]) g.box(q * 0.0085 - 0.002, 0.034, z - 0.036, q * 0.0085 + 0.002, 0.064, z - 0.024, 0.0008);
   p.string.set('cloth', [0.7, 0.68, 0.6]).tube([[0, 0.0016], [1, 0.0016]], 6, 0, 0);
   arrow(p.arrow, 0.042, 0.06, z + 0.09, s.steel);
   crossDetail(p, s);
@@ -690,6 +712,36 @@ export function throwGeo() {
 }
 const MAKE = { long: longGun, pistol: pistolGun, revolver, cross: crossbow };
 export function buildGun(id, models) {
+  const out = bareGun(id, models);
+  if (GUNS[id].parts.includes('ext')) out.ext = [{ tex: 'mats', geo: extGeo(id, out.mag) }];
+  return out;
+}
+function extGeo(id, mag) {
+  const g = new Geo(800).set('polymer', [0.26, 0.26, 0.28]);
+  const s = SPECS[id];
+  if (!mag) {
+    const z = (s.mag?.len ?? 0.688) - 0.004;
+    const end = Math.min(z + 0.09, GUNS[id].tip[2] - 0.01);
+    return g.tube([[z - 0.004, 0.0135], [z - 0.004, 0.0164], [z + 0.008, 0.0164], [z + 0.009, 0.0138], [end - 0.012, 0.0138], [end - 0.011, 0.0152], [end - 0.002, 0.0152], [end, 0.012]], 16, 0, 0.004), g;
+  }
+  if (s.mag?.kind === 'drum') {
+    const [y, r] = [-0.03 - s.mag.d * 0.75, s.mag.d];
+    g.loft([[-0.0165, 1.1], [-0.014, 1.15], [0.014, 1.15], [0.0165, 1.1]].map(([x, k]) => ring(0, 0, 0, r * k, r * k, 2, 28).map(([a, b]) => [x, y + a, s.mag.z + b])));
+    return g;
+  }
+  const V = mag.flatMap(({ geo }) => Array.from({ length: geo.n }, (_, i) => geo.f.subarray(i * 8, i * 8 + 3)));
+  const low = Math.min(...V.map((v) => v[1]));
+  const cut = (y) => {
+    const L = V.filter((v) => Math.abs(v[1] - y) < 0.0065);
+    const z = L.map((v) => v[2]);
+    return { z: (Math.min(...z) + Math.max(...z)) / 2, d: (Math.max(...z) - Math.min(...z)) / 2, w: Math.max(...L.map((v) => Math.abs(v[0]))) };
+  };
+  const a = cut(low + 0.003);
+  const lean = s.mag?.bend ? (2 * s.mag.bend) / s.mag.len : WEAPONS[id].type === 'pistol' ? -0.13 : 0;
+  g.loft([[0.004, 1.05], [-0.004, 1.05], [-0.006, 0.98], [-0.034, 0.98], [-0.036, 1.08], [-0.044, 1.08]].map(([d, k]) => flatRing(0, low + d, a.z - d * lean, a.w * k, a.d * k, 5, 18)));
+  return g;
+}
+function bareGun(id, models) {
   const s = SPECS[id];
   const own = (p) => Object.fromEntries(Object.entries(p).map(([k, g]) => [k, [{ tex: 'mats', geo: g }]]));
   if (s.own !== 'model') return own(MAKE[s.own](s, id));
@@ -712,6 +764,7 @@ export function buildGun(id, models) {
     };
   }
   const extra = new Geo(4000);
+  const glass = new Geo(4000);
   const gold = s.sup && Geo.lod <= 1;
   const hang = new Geo(2000);
   if (gold) mistGun(extra, hang);
@@ -723,10 +776,10 @@ export function buildGun(id, models) {
     const p = { body: new Geo(), bolt: new Geo(), mag: new Geo() };
     p.body.set('plank', [0.9, 0.6, 0.42]).extrude([[-0.31, 0.0], [-0.31, -0.14], [-0.08, -0.05], [0.4, -0.02], [0.8, 0.0], [0.8, 0.03], [0.0, 0.03]], -0.02, 0.02);
     p.body.set('gunmetal', DARK).tube([[0.4, 0.012], [0.92, 0.01]], 8, 0, 0.022);
-    scope(p.body, 0.088, -0.02);
+    scope(glass, 0.088, -0.02);
     p.bolt.set('gunmetal', [0.6, 0.6, 0.6]).box(0.01, 0.0, 0.085, 0.045, 0.02, 0.1);
     p.mag.set('gunmetal', DARK).box(-0.0135, -0.082, 0.082, 0.0135, -0.03, 0.16);
-    const out = own(p);
+    const out = own({ ...p, glass });
     if (s.sup) {
       out.body.push({ tex: 'mats', geo: extra });
       out.charm = [{ tex: 'mats', geo: hang }];
@@ -734,8 +787,8 @@ export function buildGun(id, models) {
     return out;
   }
   const S = [0, -0.03, 0.32];
-  scope(extra, 0.088, -0.02);
-  if (gold) scopeTrim(extra, 0.088, -0.02);
+  scope(glass, 0.088, -0.02);
+  if (gold) scopeTrim(glass, 0.088, -0.02);
   extra.set('gunmetal', BLACK);
   extra.box(-0.012, 0.03, 0.045, 0.012, 0.047, 0.165, 0.003);
   const [mag, rest] = split(models.sniper, SNIPER_MAG);
@@ -747,6 +800,7 @@ export function buildGun(id, models) {
       bolt: [paint(models['sniper.bolt'], 'gilt', [1.75, 1.22, 0.36])],
       mag: [paint(mag, 'gilt', [1.15, 0.72, 0.2])],
       charm: [{ tex: 'mats', geo: hang }],
+      glass: [{ tex: 'mats', geo: glass }],
     };
   }
   extra.set('gunmetal', [0.05, 0.05, 0.05]);
@@ -755,6 +809,7 @@ export function buildGun(id, models) {
     body: [{ tex: 'guns', geo: moved(rest, S) }, { tex: 'guns', geo: moved(models['sniper.wrap'], S) }, { tex: 'mats', geo: extra }],
     bolt: [{ tex: 'guns', geo: moved(models['sniper.bolt'], S) }],
     mag: [{ tex: 'guns', geo: moved(mag, S) }],
+    glass: [{ tex: 'mats', geo: glass }],
   };
 }
 export const GUN_IDS = Object.keys(GUNS);

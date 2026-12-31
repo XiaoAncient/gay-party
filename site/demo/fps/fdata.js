@@ -277,7 +277,7 @@ export const PING_UI = { far: 60, hold: 0.22, dead: 24, max: 3 };
 export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
 export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
 export const NET = {
-  ver: 9,
+  ver: 10,
   port: 8789,
   back: 12,
   delay: 4,

@@ -495,7 +495,7 @@ export function drawScav(out, e, t, A = newAnim(e)) {
     let G = joint(F, 0.15 + 0.4 * ease(0.5), 0, 0.35 + 0.25 * ease(0.5), key([[0, 0], [0.25, -0.7], [0.5, 0]], T), ease(0.5), key([[0, 0], [0.5, Math.PI / 2]], T));
     if (last?.gun) G = blendM(inside(facing(x, 0, y, d.from), last.gun), G, ease(0.34));
     if (blade) drawMelee(out, G, blade);
-    else drawGun(out, G, e.gun.id);
+    else drawGun(out, G, e.gun.id, 1, {}, { att: e.gun.att });
     return bones;
   }
   const yaw = e.pyaw + Math.atan2(Math.sin(e.yaw - e.pyaw), Math.cos(e.yaw - e.pyaw)) * t;
@@ -521,6 +521,6 @@ export function drawScav(out, e, t, A = newAnim(e)) {
   const bones = drawBody(out, M, q, 1, { ...look, arms: false, reload: r, free, back: A.kick * 0.006, lie: A.lie ?? 0 });
   A.last = { q, gun: relative(M, bones.gun) };
   for (const n of ['upperL', 'upperR', 'lowerL', 'lowerR']) A.last[n] = relative(bones.body, bones[n]);
-  drawGun(out, bones.gun, e.gun.id);
+  drawGun(out, bones.gun, e.gun.id, 1, {}, { att: e.gun.att });
   return bones;
 }

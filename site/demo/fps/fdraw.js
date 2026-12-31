@@ -374,7 +374,7 @@ export class View {
         this.sup = e.sup;
         this.fired = true;
       }
-      else (this.flashes ??= []).push({ id: e.id, t: NIGHT.flash, at: Number.isFinite(e.x) ? [e.x, 1.4, e.y] : null });
+      else (this.flashes ??= []).push({ id: e.id, sup: e.sup, t: NIGHT.flash, at: Number.isFinite(e.x) ? [e.x, 1.4, e.y] : null });
     }
     if (e.type === 'stun') puff(9, [0.42, 0.38, 0.32], 0.2, 0.8, 0.5, 0.9);
     if (e.type === 'barrierBreak') {
@@ -980,9 +980,9 @@ export class View {
       const e = this.who(f.id);
       if (!e || e.dead) continue;
       const G = this.men.find((m) => m.e === e)?.bones.gun;
-      const c = G && e.gun ? at(G, ...tipOf(e.gun.id, null)) : at(facing(e.x, 1.4, e.y, e.yaw), 0.1, 0, 1.05);
+      const c = G && e.gun ? at(G, ...tipOf(e.gun.id, e.gun.att)) : at(facing(e.x, 1.4, e.y, e.yaw), 0.1, 0, 1.05);
       f.at = c;
-      const s = 0.22 + Math.random() * 0.12;
+      const s = (0.22 + Math.random() * 0.12) * (f.sup ? 0.3 : 1);
       this.quad(c, mul(B.r, s), mul(B.u, s), 1, [7, 4.2, 1.8], Math.random());
     }
     if (this.flashes) this.flashes = this.flashes.filter((f) => f.t > 0);
