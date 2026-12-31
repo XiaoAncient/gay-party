@@ -7,6 +7,7 @@ import { GameMap } from '../../src/sim/map.js';
 import { moveCircle, resolveCircle } from '../../src/sim/collision.js';
 import { updateNpc, canSee as canSee2D } from '../../src/sim/ai.js';
 import { updateBeast } from '../../src/sim/beasts.js';
+import { seekOn } from './fseek.js';
 import { sniperLasers } from '../../src/sim/sniper.js';
 import { updateThrowables, THROW_RANGE } from '../../src/sim/throwables.js';
 import { updateRaid } from '../../src/sim/raid.js';
@@ -32,6 +33,7 @@ import { ENEMIES } from '../../src/data/enemies.js';
 import { BODY, DT, FREE_KIT, GORE, GUNPLAY, GUN_KG, IMPULSE, JUMP, LAMP_OFF, MOVES, NET, NIGHT, PRESS, RANGE, RECOIL, RELOAD, SHAPES, SHOVE, TEST, TUNE, WHIZ } from './fdata.js';
 import { pushOut, vaultSpot } from './fsolid.js';
 import { sitesOf } from './fmine.js';
+import { buildSchool, schoolAgain, schoolRoof, teach } from './fschool.js';
 import { cityRoofs, citySites } from './fcity.js';
 import { hideCases } from './fcase.js';
 import { leanRoom, poseFoe } from './fpose.js';
@@ -88,6 +90,16 @@ export function createTest(seed, { tune = TUNE, loadout = FREE_KIT, upgrades, cl
 export function respawn(w, { loadout = FREE_KIT, upgrades } = {}) {
   w.pals.push(w.player);
   const p = dressPlayer(respawnTester(w, { loadout, upgrades }));
+  collect(w);
+  return p;
+}
+export function createSchool(seed, { tune = TUNE } = {}) {
+  const w = buildSchool(seed);
+  for (const t of w.targets) dress(t);
+  return dressUp(w, seed, tune, null, schoolRoof());
+}
+export function schoolRetry(w) {
+  const p = dressPlayer(schoolAgain(w));
   collect(w);
   return p;
 }
@@ -155,6 +167,7 @@ export function step(w, cmd) {
   if (p.result?.extracted) return;
   const n = w.out.length;
   stepAll(w, new Map([[p.id, cmd]]));
+  if (w.school && teach(w)) collect(w);
   for (const ev of w.out.splice(n)) {
     const v = personal(ev, p);
     if (v) w.out.push(tally(w, v));
@@ -184,7 +197,7 @@ export function stepAll(w, cmds) {
   for (const o of w.players.slice()) if (o.result?.extracted) removePlayer(w, o.id);
   if (w.entities.length !== w.count) collect(w);
   for (const e of w.enemies) follow(w, e);
-  if (w.test) for (const e of w.entities) if (e.kind === 'player' && e.dead) e.deadT += DT;
+  if (w.pals) for (const e of w.entities) if (e.kind === 'player' && e.dead) e.deadT += DT;
   for (const p of w.players) shove(w, p);
   tuck(w, w.players);
   translate(w);
@@ -304,7 +317,8 @@ function stepNpc(w, e) {
     p.x = h.x;
     p.y = h.y;
   }
-  const calm = !HOT.has(e.state);
+  const before = e.state;
+  const calm = !HOT.has(before);
   const was = e.awareness;
   poseFoe(w, prey, e, () => updateNpc(w, e, DT));
   for (const [q, qx, qy] of back) Object.assign(q, { x: qx, y: qy });
@@ -318,6 +332,7 @@ function stepNpc(w, e) {
     const far = Math.hypot(e.x - x, e.y - y) > VISION.range * MOVES.proneSeen;
     e.awareness = was + (e.awareness - was) * (far ? 0 : MOVES.proneNotice);
   }
+  seekOn(w, e, before, p);
 }
 function hide(p, e, was, x, y, range) {
   if (p.lamp || p.lamp === undefined || e.awareness <= was || e.awareness >= 1) return;
@@ -918,7 +933,7 @@ function died(w, v, e) {
   const head = Boolean(shot && v.at.head);
   if (e.kind === 'player') {
     w.out.push({ type: 'lose', to: e.id });
-    if (w.players.length < 2 && !w.pve && !w.test) return;
+    if (w.players.length < 2 && !w.pve && !w.pals) return;
   }
   e.death = deathOf(w, e, b, head, v.gibbed);
   w.out.push({ type: 'kill', id: e.id, by: v.by, name: e.name, kind: e.type, beast: Boolean(e.beast), x: e.x, y: e.y, death: e.death.type, gone: e.death.gone, dir: { ...b.d }, head, gun: b.gun });

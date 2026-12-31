@@ -21,7 +21,7 @@ import { lampOf } from './fsim.js';
 import { extractDefs, extractStatus } from '../../src/sim/raid.js';
 import { smokeRadius } from '../../src/sim/throwables.js';
 import { WEAPONS } from '../../src/data/items.js';
-import { DRAW, FLASH, GORE, GUNPLAY, HOME, MOVES, NIGHT, QUALITY, TEST } from './fdata.js';
+import { DRAW, FLASH, GORE, GUNPLAY, HOME, MOVES, NIGHT, QUALITY, SCHOOL, TEST } from './fdata.js';
 import { dummyGeo } from './fhome.js';
 import { MAIN_W, boatGeo, heliGeo, rotorGeo, ropeGeo, towerTop, visitors } from './fcity.js';
 import { zoneOf } from '../../src/sim/zones.js';
@@ -761,7 +761,7 @@ export class View {
     this.common = { eye, eyeV: eye, far: v.far, time: this.time, noise: 1, tex: 0, floorT: 2, shine: SHINE };
     this.bind(1, gl.TEXTURE_2D, this.noise);
     this.bind(2, gl.TEXTURE_2D, this.floor);
-    Object.assign(this.common, this.night(v, eye, B), { vp, model: EYE4, fade: 0, skyMul: 1, tint: [1, 1, 1], noShade: 0, cam, tanF, home: w.home ? 1 : 0, day: w.test?.see ? TEST.day : 0, mapSize: [w.map.w, w.map.h], clip: NOCLIP, shift: [0, 0] });
+    Object.assign(this.common, this.night(v, eye, B), { vp, model: EYE4, fade: 0, skyMul: 1, tint: [1, 1, 1], noShade: 0, cam, tanF, home: w.home ? 1 : 0, day: w.test?.see ? TEST.day : w.school ? SCHOOL.day : 0, mapSize: [w.map.w, w.map.h], clip: NOCLIP, shift: [0, 0] });
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.ms ?? this.scene.fb);
     gl.viewport(0, 0, W, H);
     gl.clear(gl.DEPTH_BUFFER_BIT);

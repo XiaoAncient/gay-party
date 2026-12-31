@@ -88,6 +88,11 @@ export const NIGHT = {
 export const FOES = ['scav', 'merc', 'boss', 'sniper', 'dog', 'zombie', 'mistman', 'foreman', 'bear',
   'elite', 'commander', 'sniperboss', 'director', 'patient', 'mutant', 'sewerhunter', 'sewerpouncer', 'sewerlurker', 'sewerboss'];
 export const TEST = { pass: 0x72a6b987, hall: { x: 3, y: 3, w: 24, h: 16 }, range: { x0: 27, y0: 1, x1: 54, y1: 17 }, dummy: [50.5, 7], day: 0.8, again: 1.5 };
+export const SCHOOL = {
+  lock: 'school', targets: [[13.5, 4.5], [17.5, 9.5], [21, 6.5]], hits: 3, ammo: 48, low: 12, cut: 70, floor: 20, day: 0.3, again: 1.5,
+  foe: { gun: 'pistol_old', hp: 60 },
+  loot: { crate: [['loot_can', 1], ['loot_lighter', 1], ['ammo_9mm', 20]], cabinet: [['loot_spoon', 1], ['loot_cigs', 2]], medbox: [['med_bandage', 3]] },
+};
 export const RANGE = { at: [23.5, 12.5], marks: [5, 10, 15, 20] };
 export const HOME = {
   lamps: [[3.5, 3.5], [10.5, 4.2], [14.5, 4.2], [21.5, 3.5], [4.5, 8], [11.5, 8], [18.5, 8], [23.5, 8], [4.5, 13], [10, 13], [15.5, 13], [22.2, 12.5]],
@@ -197,13 +202,14 @@ export const DRAW = {
   time: { pistol: 0.45, smg: 0.58, rifle: 0.64, lmg: 0.78, shotgun: 0.64, sniper: 0.72, bow: 0.64, launcher: 0.68, melee: 0.42 },
   act: { press: 0.62, press2: 0.8, bolt: 0.62, bolt2: 0.86, slap: 0.72, pump: 0.6, turn: 0.72, tap: 0.56, cover: 0.68, drum: 0.84, break: 0.84, string: 0.72 },
   melee: { melee_knife: [0.62, 2.3], melee_machete: [0.95, 3.2], melee_axe: [0.95, 3.8], melee_wrench: [1.3, 4.4], melee_ritual: [1.75, 5.6],
-    melee_butterfly: [1.8, 6.4], melee_karambit: [1.5, 5.4], melee_m9: [1.6, 5.4], melee_skeleton: [1.5, 5.6], melee_flip: [1.5, 5.4], melee_kukri: [1.6, 5.6], melee_bowie: [1.6, 5.6], melee_shadow: [1.5, 5.2],
+    melee_butterfly: [2, 6.4], melee_karambit: [1.7, 5.4], melee_m9: [1.8, 5.4], melee_skeleton: [1.7, 5.6], melee_flip: [1.7, 5.4], melee_kukri: [1.8, 5.6], melee_bowie: [1.8, 5.6], melee_shadow: [1.7, 5.2],
     melee_butter: [0.8, 2.8], melee_cutter: [0.9, 3], melee_fruit: [0.75, 2.6] },
   look: { mag: 3, drum2: 2.8, tube: 2.4, auto: 2.5, shell: 2.7, break2: 2, belt: 3.4, arrow: 2.6, other: 1.6 },
   show: { rifle_silenced: 3.3, shotgun_foreman: 3.4, sniper_mist: 4.4, rifle_mil: 3.7, smg_sup556: 3.2, bow_steel: 3.7, sniper_amr: 3.8, join: 0.2 },
   mist: { every: 0.09, size: 0.014, a: 0.07, life: 0.7 },
   again: 0.82,
   join: 0.86,
+  whip: ['melee_ritual', 'melee_butterfly', 'melee_karambit', 'melee_m9', 'melee_skeleton', 'melee_flip', 'melee_kukri', 'melee_bowie', 'melee_shadow'],
   hurry: 4,
   drop: 0.12,
   hand: { pistol: [0.3, 0.72], other: [-1, 0] },
@@ -246,6 +252,10 @@ export const FOE_POSE = {
   lie: { merc: 0.4, elite: 0.4, boss: 0.25, foreman: 0.25, commander: 0.25 }, far: 13.5, near: 12, lost: 1.2, cd: [5, 9],
   peek: { scav: 0.2, merc: 0.7, elite: 0.7, boss: 0.7, foreman: 0.7, commander: 0.7 }, out: [1.2, 2.2], hide: [0.5, 0.9], times: [1, 2], close: 4, speed: 1.6,
   snipe: { clear: 14, open: 0.65, up: 0.95 },
+};
+export const SEEK = {
+  time: { scav: [18, 22] }, other: [30, 45], miss: [2.5, 6], reach: 18, range: 11, apart: 3.5, stay: [1.6, 3], heed: 0.4,
+  sweep: [1.4, 2.6], glass: [9, 14], hike: 60, nodes: 700,
 };
 export const AWARE = { look: 0.35 };
 export const SAY = { voices: 4, cd: 3.5, hurtCd: 2, gap: 0.7, shout: 55, talk: 22, text: 26, calm: ['hear', 'search', 'calm', 'kill'] };

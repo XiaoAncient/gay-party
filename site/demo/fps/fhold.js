@@ -20,6 +20,7 @@ export const raiseAct = (item) => {
   return act.startsWith('press') && !(item.it?.mag > 0) ? 'tap' : act;
 };
 export const inHurry = (p, fire) => Boolean(p.aiming || p.reloadT > 0 || p.swing || p.using || fire);
+export const joinOf = (item) => (DRAW.whip.includes(item?.id) ? 0 : DRAW.join);
 const lenOf = (item, act) => (!act ? 0 : item.kind === 'gun' ? DRAW.act[act] : DRAW.melee[item.id][act === 'look' ? 1 : 0]);
 export class Hands {
   constructor() {
@@ -116,7 +117,7 @@ export class Hands {
       this.seen.add(uid);
       const T = DRAW.time[kind === 'gun' ? WEAPONS[id].type : 'melee'];
       d = this.draw = { uid, t: 0, T, act, len, check: Boolean(act), w: 1, kind: raiseKind(this.shown) };
-      return { kind: d.kind, act, a: 0, b: 0, w: 1, start: true, wait: act ? T * DRAW.join : 0, len };
+      return { kind: d.kind, act, a: 0, b: 0, w: 1, start: true, wait: act ? T * joinOf(this.shown) : 0, len };
     }
     if (this.want && d?.done) {
       this.want = false;
@@ -132,13 +133,18 @@ export class Hands {
     if (d.hurry && this.shown.kind !== 'gun' && d.t >= d.T) hurry = true;
     if (hurry && !d.hurry) d.hurry = this.cut = true;
     if (d.t < d.T) {
-      if (hurry) d.check = d.t > d.T * DRAW.join && d.check;
+      if (hurry) d.check = d.t > d.T * joinOf(this.shown) && d.check;
+      const was = d.t;
       d.t = Math.min(hurry ? d.T : Infinity, d.t + dt * (hurry ? DRAW.hurry : 1));
+      if (hurry && d.check && joinOf(this.shown) === 0) {
+        d.skip = (d.skip ?? 0) + d.t - was;
+        d.w -= dt / DRAW.drop;
+      }
     } else {
       if (!hurry || this.shown.kind === 'gun') d.t += dt;
       if (hurry) d.w -= dt / DRAW.drop;
     }
-    const b = d.check ? Math.max(0, (d.t - d.T * (d.from === 0 ? 1 : DRAW.join)) / d.len) : 0;
+    const b = d.check ? Math.max(0, (d.t - (d.skip ?? 0) - d.T * (d.from === 0 ? 1 : joinOf(this.shown))) / d.len) : 0;
     if (d.t >= d.T && (!d.check || b >= 1 || d.w <= 0)) {
       d.done = true;
       return null;

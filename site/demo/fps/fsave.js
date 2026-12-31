@@ -1,6 +1,7 @@
 
-const KEY = 'fpsSave1';
-const BACKUPS = 'fpsSave1_backups';
+export const SLOTS = 3;
+export const NAME = 12;
+const NOW = 'fpsSlot';
 export const KEEP = 5;
 const WAIT = 10000;
 const LAZY = 2000;
@@ -16,18 +17,20 @@ export function newer(local, cloud) {
 }
 export function fileUse(api) {
   const box = { dir: '' };
-  const doc = {
+  const at = (id) => `/api/fps/save${id === 'save' ? '' : `/${id.slice(4)}`}`;
+  const doc = (id) => ({
     async get() {
-      const r = await api('/api/fps/save');
+      const r = await api(at(id));
       box.dir = r.dir ?? '';
       return { exists: Boolean(r.save), data: () => r.save, metadata: {} };
     },
-    set: (save) => api('/api/fps/save', { save }),
-  };
-  return Object.assign(async (what) => (what === 'user' ? { id: async () => 'me' } : { collection: () => ({ doc: () => doc }) }), { box, backup: () => api('/api/fps/save/backup', {}).catch(() => {}) });
+    set: (save) => api(at(id), { save }),
+  });
+  return Object.assign(async (what) => (what === 'user' ? { id: async () => 'me' } : { collection: () => ({ doc }) }), { box, backup: (id = 'save') => api(`${at(id)}/backup`, {}).catch(() => {}) });
 }
 export class Save {
-  constructor({ storage = null, use = null, wait = WAIT, lazy = LAZY, now = () => Date.now() } = {}) {
+  constructor({ storage = null, use = null, wait = WAIT, lazy = LAZY, now = () => Date.now(), slot = 1 } = {}) {
+    Object.assign(this, { slot, key: `fpsSave${slot}`, id: slot === 1 ? 'save' : `save${slot}`, name: '', rec: null });
     Object.assign(this, { storage, use, wait, lazy, now, rev: 0, at: 0, doc: null, temp: false, dirty: null, busy: false, timer: null });
     this.where = '';
     this.onWhere = null;
@@ -50,7 +53,7 @@ export class Save {
     }
   }
   async open() {
-    const local = good(this.read(KEY));
+    const local = good(this.read(this.key));
     const cloud = this.use ? await this.readCloud() : null;
     if (this.cloudState === 'unsure' && !local) {
       this.tell();
@@ -58,8 +61,11 @@ export class Save {
     }
     const r = newer(local, cloud);
     const other = r === local ? cloud : local;
-    if (other && other.data !== r.data && (other.temp || other.rev >= r.rev)) this.keepCopy(other.data);
+    if (other && !other.gone && other.data !== r.data && (other.temp || other.rev >= r.rev)) this.keepCopy(other.data);
+    this.rec = r;
     this.rev = r?.rev ?? 0;
+    this.at = Math.max(this.at, r?.at ?? 0);
+    this.name = typeof r?.name === 'string' ? r.name.slice(0, NAME) : '';
     this.temp = this.cloudState === 'unsure' && Boolean(local?.temp);
     this.tell();
     if (!r) return { data: null, unsure: false };
@@ -74,7 +80,7 @@ export class Save {
     const work = (async () => {
       const [db, user] = await Promise.all([this.use('db'), this.use('user')]);
       if (!db || !user) return null;
-      const doc = db.collection(`data/users/${await user.id()}`).doc('save');
+      const doc = db.collection(`data/users/${await user.id()}`).doc(this.id);
       return { doc, snap: await doc.get() };
     })();
     try {
@@ -97,10 +103,11 @@ export class Save {
     this.temp = true;
     this.tell();
   }
-  put(profile, now = false) {
+  put(profile, now = false, more = {}) {
     this.at = Math.max(this.at + 1, this.now());
-    const rec = { v: 1, at: this.at, rev: ++this.rev, data: JSON.stringify(profile), ...(this.temp ? { temp: true } : {}) };
-    this.localOk = this.write(KEY, rec);
+    const rec = { v: 1, at: this.at, rev: ++this.rev, data: JSON.stringify(profile), ...(this.name ? { name: this.name } : {}), ...(this.temp ? { temp: true } : {}), ...more };
+    this.rec = rec;
+    this.localOk = this.write(this.key, rec);
     if (this.cloudState === 'ok') {
       this.dirty = rec;
       if (now) this.flush();
@@ -148,13 +155,68 @@ export class Save {
   }
   backup(profile) {
     this.keepCopy(JSON.stringify(profile));
-    if (this.cloudState === 'ok') this.use.backup?.();
+    if (this.cloudState === 'ok') this.use.backup?.(this.id);
   }
   keepCopy(data) {
-    this.write(BACKUPS, [{ at: this.now(), data }, ...this.backups()].slice(0, KEEP));
+    this.write(`${this.key}_backups`, [{ at: this.now(), data }, ...this.backups().filter((b) => b.data !== data)].slice(0, KEEP));
   }
   backups() {
-    const list = this.read(BACKUPS);
+    const list = this.read(`${this.key}_backups`);
     return Array.isArray(list) ? list.filter(good) : [];
+  }
+  info() {
+    const base = { slot: this.slot, name: this.name || `存檔 ${this.slot}`, saved: this.backups().length };
+    let p = null;
+    try {
+      p = this.rec && !this.rec.gone ? JSON.parse(this.rec.data) : null;
+    } catch {
+    }
+    if (!p) return { ...base, state: this.cloudState === 'wait' ? 'wait' : this.cloudState === 'unsure' ? 'unsure' : 'empty' };
+    const n = (v) => (Number.isFinite(v) ? v : 0);
+    return { ...base, state: 'full', at: this.rec.play ?? this.rec.at, money: n(p.money), stash: Array.isArray(p.stash) ? p.stash.length : 0, raids: n(p.stats?.raids), extracts: n(p.stats?.extracts) };
+  }
+}
+export class Slots {
+  constructor(opts = {}) {
+    this.list = Array.from({ length: SLOTS }, (_, i) => new Save({ ...opts, slot: i + 1 }));
+    const n = this.list[0].read(NOW);
+    this.n = Number.isInteger(n) && n >= 1 && n <= SLOTS ? n : 1;
+  }
+  get store() {
+    return this.list[this.n - 1];
+  }
+  at(n) {
+    return this.list[n - 1];
+  }
+  use(n) {
+    this.n = n;
+    this.store.write(NOW, n);
+    return this.store;
+  }
+  rename(n, text) {
+    const s = this.at(n);
+    if (s.info().state !== 'full') return false;
+    s.name = [...String(text).replace(/\s+/g, ' ').trim()].slice(0, NAME).join('');
+    s.put(JSON.parse(s.rec.data), true, { play: s.rec.play ?? s.rec.at });
+    return true;
+  }
+  copy(n) {
+    const from = this.at(n);
+    const to = this.list.find((s) => s.info().state === 'empty');
+    if (!to || from.info().state !== 'full') return 0;
+    to.name = [...`${from.info().name} 複本`].slice(-NAME).join('');
+    to.put(JSON.parse(from.rec.data), true, { play: from.rec.play ?? from.rec.at });
+    return to.slot;
+  }
+  erase(n) {
+    const s = this.at(n);
+    if (n === this.n || s.info().state !== 'full') return false;
+    s.backup(JSON.parse(s.rec.data));
+    s.name = '';
+    s.put(null, true, { gone: true });
+    return true;
+  }
+  flush() {
+    return Promise.all(this.list.map((s) => s.flush()));
   }
 }

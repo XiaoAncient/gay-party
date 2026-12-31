@@ -15,7 +15,7 @@ import { PLAYER } from '../../src/config.js';
 import { InkMap } from './fmap.js';
 import { bearing } from './fwatch.js';
 import { gunOf, placeName, spreadOf } from './fsim.js';
-import { LOW, SAY } from './fdata.js';
+import { LOW, SAY, SCHOOL } from './fdata.js';
 import { PING_STYLE } from '../../src/render/pings.js';
 import { pic } from './ficons.js';
 const $ = (id) => document.getElementById(id);
@@ -27,6 +27,7 @@ const DIRS = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'
 export function promptText(t) {
   if (!t) return '';
   if (t.kind === 'door') return t.open ? 'F　關門' : 'F　開門';
+  if (t.kind === 'locked' && t.lock === SCHOOL.lock) return '先把這一段做完，門就會開';
   if (t.kind === 'locked') return t.key ? `F　開鎖（${ITEMS[t.key].name}）` : `鎖住了：要「${lockKeyName(t.lock)}」`;
   if (t.kind === 'generator') return t.started ? '發電機運轉中' : 'F　啟動發電機（很吵）';
   if (t.kind === 'container') return t.c.kind === 'stashbox' ? 'F　打開倉庫' : `F　搜索 ${containerName(t.c)}`;
@@ -290,6 +291,10 @@ export class Hud {
     if (w.test) {
       const on = [w.test.god && '無敵', w.test.ammo && '子彈無限', w.test.see && '全亮'].filter(Boolean).join('、');
       this.text('time', `測試房間　P 打開面板${on ? `\n${on}` : ''}`);
+      return this.map.draw(w, this.pings);
+    }
+    if (w.school) {
+      this.text('time', '新手教學　沒有時間限制');
       return this.map.draw(w, this.pings);
     }
     const left = Math.ceil(timeLeft(w));

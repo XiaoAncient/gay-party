@@ -4,8 +4,8 @@ import { sightOf, tossAt } from './fmodel.js';
 import { Hands, inHurry, raiseAct, raiseKind } from './fhold.js';
 import { Fallen } from './fdown.js';
 import { Medic } from './fmed.js';
-import { DT, HOME, MOUSE, MOVES, NIGHT, PING_UI, PLACES, TUNE, TUNE_INFO, QUALITY, SPAWN_FIGHT, TEST, TOSS } from './fdata.js';
-import { createWorld, createSafe, createTest, facingThing, respawn, step, emptyCmd, dirOf, eyeOf, gunOf, lampOf, PITCH_MAX } from './fsim.js';
+import { DT, HOME, MOUSE, MOVES, NIGHT, PING_UI, PLACES, TUNE, TUNE_INFO, QUALITY, SCHOOL, SPAWN_FIGHT, TEST, TOSS } from './fdata.js';
+import { createWorld, createSafe, createSchool, createTest, facingThing, respawn, schoolRetry, step, emptyCmd, dirOf, eyeOf, gunOf, lampOf, PITCH_MAX } from './fsim.js';
 import { rayBody, rayWorld } from './fray.js';
 import { View, zoomFov } from './fdraw.js';
 import { loadAll } from './fassets.js';
@@ -15,7 +15,7 @@ import { MouseFilter, edgeOf, lockMouse } from './fmouse.js';
 import { Watch } from './fwatch.js';
 import { Ripples } from './fripple.js';
 import { Marks, Numbers, choiceOf, pointAt } from './fmarks.js';
-import { FpsGuide } from './fguide.js';
+import { TEXT, FpsGuide } from './fguide.js';
 import { aidReady } from '../../src/sim/trader.js';
 import { Spot } from './fspot.js';
 import { Tips } from './ftips.js';
@@ -23,7 +23,9 @@ import { Hud, clock } from './fhud.js';
 import { Bag } from './fbag.js';
 import { pic } from './ficons.js';
 import { Shop, chartOf } from './fshop.js';
-import { Save, fileUse } from './fsave.js';
+import { Slots, fileUse } from './fsave.js';
+import { SlotCards } from './fslots.js';
+import { LESSONS, SchoolGuide, graduate, needSchool, skipSchool } from './fschool.js';
 import { depart, gearText, greeting, importSave, insuredOn, intelText, keepSecure, load, passOk, randomSeed, resume, settle, settleLate, undepart } from './fcamp.js';
 import { CATS, call } from './ftest.js';
 import { inSewer } from '../../src/sim/zones.js';
@@ -82,6 +84,7 @@ const ripples = new Ripples($('ripples'));
 const marks = new Marks($('pings'), $('wheel'));
 const numbers = new Numbers($('numbers'));
 const guide = new FpsGuide($('guide'), guided, () => save());
+const lessons = new SchoolGuide($('guide'), $('tip'));
 const spot = new Spot($('spot'));
 const tips = new Tips($('tip'), guided, () => save());
 const hud = new Hud();
@@ -90,7 +93,7 @@ inv.say = (text) => hud.say(text, '', 1.6);
 inv.quick = {
   get: () => bar(),
   set: (list) => {
-    if (w?.test) testQuick = cleanQuickbar(list);
+    if (w?.test || w?.school) testQuick = cleanQuickbar(list);
     else if (profile) {
       profile.quickbar = cleanQuickbar(list);
       keep();
@@ -99,7 +102,7 @@ inv.quick = {
   use: (k) => quickUse(k),
 };
 let testQuick = null;
-const bar = () => (w?.test && testQuick) || (profile?.quickbar ?? quickbar);
+const bar = () => ((w?.test || w?.school) && testQuick) || (profile?.quickbar ?? quickbar);
 const shop = new Shop($('shop'));
 shop.onSay = (bad) => sfx.ui(bad);
 shop.onCase = (what) => (what === 'save' ? keep(true) : sfx.crate(what));
@@ -115,7 +118,8 @@ async function ownApi(path, body) {
   return res.json();
 }
 const served = OWN && !AUTO && (await fetch('/api/fps/save').then((r) => r.status !== 404 && r.status !== 501, () => true));
-const store = new Save({ storage: safeStorage(), use: served ? fileUse(ownApi) : window.claude?.use ? (n) => window.claude.use(n) : null });
+const slots = new Slots({ storage: safeStorage(), use: served ? fileUse(ownApi) : window.claude?.use ? (n) => window.claude.use(n) : null });
+let store = slots.store;
 const ROOMS = !served && !AUTO && !window.claude && document.documentElement.dataset.online === '1'
   ? { ...(OWN && q.has('broker') ? { url: q.get('broker'), ice: [] } : {}) } : null;
 let online = null;
@@ -213,6 +217,26 @@ function testAgain() {
   settleIn();
   hud.say('重來了。屍體在原地，東西可以去撿回來', '', 3);
 }
+function goSchool() {
+  if (w?.safehouse && profile) {
+    syncProfile(w, profile);
+    keep(true);
+  }
+  testQuick = [...bar()];
+  enter(createSchool(num('seed', randomSeed()), { tune }));
+}
+function schoolBack() {
+  schoolRetry(w);
+  settleIn();
+  hud.say('重來：從這一段的開頭開始，東西都還在', '', 3);
+}
+function schoolDone() {
+  const got = graduate(profile, w);
+  guided.guideRaidSteps = TEXT.raid.steps.map((_, i) => (i > 1 || guided.guideRaidSteps[i] === '1' ? '1' : '0')).join('');
+  save();
+  keep(true);
+  return got;
+}
 function goOnline(c, { back }) {
   syncProfile(w, profile);
   depart(profile);
@@ -275,7 +299,10 @@ $('spect').addEventListener('click', async () => {
 });
 const mates = () => (w?.net && online?.c ? w.team.filter((m) => m.id !== w.player.id && m.state < 2) : []);
 function newGame() {
-  if (q.has('testroom')) {
+  if (q.has('school')) {
+    w = createSchool(num('seed', 7), { tune });
+    if (q.has('x')) Object.assign(w.player, { x: num('x', 0), y: num('y', 0), px: num('x', 0), py: num('y', 0) });
+  } else if (q.has('testroom')) {
     w = createTest(num('seed', 7), { tune, cls: num('cls', dummy) });
     if (q.has('x')) Object.assign(w.player, { x: num('x', 0), y: num('y', 0), px: num('x', 0), py: num('y', 0) });
     w.test.frozen = true;
@@ -390,8 +417,9 @@ function menu(on, msg = '') {
   if (on) $('msg').textContent = msg;
   $('go').textContent = ended ? '回安全屋' : w ? '繼續' : '開始';
   $('again').hidden = !w || w.safehouse || ended;
-  $('again').textContent = w?.test ? '離開測試房間' : '放棄這一局';
-  $('retest').hidden = !w?.test;
+  $('again').textContent = w?.test ? '離開測試房間' : w?.school ? '離開教學' : '放棄這一局';
+  $('retest').hidden = !(w?.test || w?.school) || ended;
+  $('retest').textContent = w?.school ? '教學重新開始' : '測試房間重新開始';
   $('spect').hidden = !(ended && w?.player.dead && mates().length);
   armed = '';
   $('result').hidden = !ended;
@@ -457,6 +485,10 @@ $('again').addEventListener('click', () => {
     goHome('離開了測試房間');
     return start();
   }
+  if (w.school) {
+    goHome('離開教學了。下次從出發的門可以再玩，也可以按「跳過教學」');
+    return start();
+  }
   if (!twice('again', '身上的東西會全部不見，再按一次放棄')) return;
   const p = w.player;
   if (!p.result) p.result = { killer: '', weapon: '', title: '你放棄了這一局', reason: '身上的東西都沒了。' };
@@ -465,17 +497,30 @@ $('again').addEventListener('click', () => {
   quitOnline();
 });
 $('retest').addEventListener('click', () => {
-  goTest();
+  if (w.school) goSchool();
+  else goTest();
   start();
 });
 const when = (t) => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const inRaid = () => Boolean(profile?.inRaid || pending || (w && !w.safehouse && !ended));
+const cards = new SlotCards($('slots3'), slots, {
+  pick: (n) => pickSlot(n),
+  rename: (n, text) => (keep(), slots.rename(n, text), saveInfo(`第 ${n} 格改叫「${slots.at(n).info().name}」了。`)),
+  copy(n) {
+    keep();
+    const to = slots.copy(n);
+    saveInfo(to ? `複製到第 ${to} 格了。` : '沒有空的格子可以放複本，先刪掉一格。');
+  },
+  erase: (n) => slots.erase(n) && saveInfo(`第 ${n} 格刪掉了。按「開新的」之後，可以從下面的備份換回來。`),
+});
 function saveInfo(msg = '') {
   $('where').textContent = store.where;
   $('savemsg').textContent = msg;
+  cards.draw(inRaid());
   if (!profile) return;
   const s = profile.stats;
   $('stats').textContent = `${profile.money.toLocaleString()} 元　倉庫 ${profile.stash.length} 件　出發 ${s.raids} 次、撤離 ${s.extracts} 次、沒回來 ${s.deaths} 次　打倒 ${s.kills} 個敵人`;
-  const raid = profile.inRaid;
+  const raid = inRaid();
   for (const id of ['import', 'fresh', 'restore']) $(id).disabled = raid;
   $('fresh').textContent = '重新開始';
   $('restore').textContent = '換回這一份';
@@ -483,7 +528,28 @@ function saveInfo(msg = '') {
   $('backrow').hidden = !list.length;
   $('backup').replaceChildren(...list.map((b, i) => new Option(`${when(b.at)}　${(JSON.parse(b.data).money ?? 0).toLocaleString()} 元`, String(i))));
 }
-store.onWhere = () => ($('where').textContent = store.where);
+for (const s of slots.list) s.onWhere = () => s === store && ($('where').textContent = store.where);
+let picking = false;
+async function pickSlot(n) {
+  if (picking || locking || inRaid() || n === slots.n) return;
+  picking = true;
+  if (w || store.rec) keep(true);
+  $('go').disabled = true;
+  await quitOnline();
+  store = slots.use(n);
+  profile = null;
+  w = null;
+  ended = false;
+  kept = '';
+  hands.reset();
+  $('savemsg').textContent = '讀取中…';
+  await openSave();
+  picking = false;
+  if (!profile) return;
+  keep(true);
+  menu(true);
+  saveInfo(`現在用第 ${n} 格「${store.info().name}」。`);
+}
 function swap(next, msg) {
   keep();
   store.backup(profile);
@@ -558,10 +624,20 @@ async function openSave() {
   if (got.unsure) {
     $('go').hidden = true;
     $('unsure').hidden = false;
+    saveInfo();
+    openRest();
     $('msg').textContent = served ? '讀不到「文件」資料夾裡的存檔。請確認黑色視窗還開著，沒有別的程式正在用存檔。' : '讀不到你 Claude 帳號裡的存檔，可能是網路太慢。';
     return;
   }
   useSave(got.data);
+  openRest();
+}
+let rested = false;
+async function openRest() {
+  if (rested) return;
+  rested = true;
+  await Promise.all(slots.list.filter((s) => s !== store).map((s) => s.open().catch(() => {})));
+  if (!cards.naming) cards.draw(inRaid());
 }
 function useSave(data) {
   profile = load(data);
@@ -585,14 +661,14 @@ $('temp').addEventListener('click', () => {
 });
 addEventListener('pagehide', () => {
   keep();
-  store.flush();
+  slots.flush();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) sfx.ctx?.suspend();
   else sfx.ctx?.resume();
   if (!document.hidden) return;
   keep();
-  store.flush();
+  slots.flush();
 });
 function showPlace() {
   const d = MAPS[place];
@@ -617,6 +693,8 @@ function askDeploy() {
   syncProfile(w, profile);
   $('gear').textContent = gearText(profile);
   $('noaid').hidden = !aidReady(profile) || w.player.weapons.some(Boolean);
+  $('schoolnote').hidden = $('skip').hidden = !needSchool(profile);
+  $('schoolgo').hidden = needSchool(profile);
   showPlace();
   keep();
   $('deploy').hidden = false;
@@ -657,15 +735,24 @@ function noDeploy() {
   online?.close();
 }
 $('stay').addEventListener('click', noDeploy);
-$('leave').addEventListener('click', () => {
+$('leave').addEventListener('click', () => leave(needSchool(profile) ? goSchool : goRaid));
+$('skip').addEventListener('click', () => {
+  skipSchool(profile);
+  leave(goRaid);
+});
+$('schoolgo').addEventListener('click', () => {
+  if (online?.c) return void ($('passmsg').textContent = '先離開組隊的房間');
+  leave(goSchool);
+});
+function leave(go) {
   noDeploy();
   $('load').hidden = false;
   setTimeout(() => {
-    goRaid();
+    go();
     $('load').hidden = true;
     last = performance.now();
   }, 60);
-});
+}
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === cv) {
     free = false;
@@ -714,7 +801,7 @@ addEventListener('keydown', (e) => {
   if (c === 'Space') once.jump = true;
   if (c === 'KeyL') once.lamp = true;
   if (c === 'KeyY' && !inv.open) hands.look();
-  if (c === 'KeyO') guide.toggle();
+  if (c === 'KeyO') (w.school ? lessons : guide).toggle();
   if (c === 'KeyC') once.crouch = true;
   if (c === 'KeyZ') once.prone = true;
   if (c === 'KeyR') once.reload = true;
@@ -853,7 +940,7 @@ function onEvent(e) {
   else if (e.type === 'ui' && w.safehouse) {
     if (e.ui === 'exit') askDeploy();
     else shop.show(e.ui === 'trader' ? 'trade' : e.ui, e.what);
-  } else if ((e.type === 'win' || e.type === 'lose') && !w.test) {
+  } else if ((e.type === 'win' || e.type === 'lose') && !w.test && !(w.school && e.type === 'lose')) {
     over();
     finish(e.type === 'win' ? 1200 : 2200);
   }
@@ -889,10 +976,16 @@ function finish(ms) {
       const items = [...p.weapons, p.melee, p.armor, p.helmet, p.backpack, ...p.inv, ...(p.secure ?? [])].filter(Boolean);
       const worth = (it) => ITEMS[it.id].value * (it.n || 1);
       const top = [...items].sort((a, b) => worth(b) - worth(a)).slice(0, 12);
-      rows.push(el('h2', '撤離成功'), el('p', o.note ?? `從${o.extract}離開`));
+      if (w.school) {
+        const got = schoolDone();
+        rows.push(el('h2', '教學完成'), el('p', got.length ? `搜到的東西放進倉庫了：${got.map((g) => `${ITEMS[g.id].name}${g.n > 1 ? ` ${g.n}` : ''}`).join('、')}。借你的槍還給教練了。` : '東西上次就拿過了，這次只是練習。'),
+          el('p', '接下來從出發的門去真的地圖：帶進去的東西死了就沒了，時間到之前要撤離。'));
+      } else rows.push(el('h2', '撤離成功'), el('p', o.note ?? `從${o.extract}離開`));
       put('花的時間', clock(o.time - (w.since ?? 0)));
-      put('帶出來的東西', `${items.length} 件`);
-      put('總價值（元）', items.reduce((n, it) => n + worth(it), 0).toLocaleString());
+      if (!w.school) {
+        put('帶出來的東西', `${items.length} 件`);
+        put('總價值（元）', items.reduce((n, it) => n + worth(it), 0).toLocaleString());
+      }
       const list = el('div', '', 'loot');
       for (const it of top) {
         const box = el('div', '', `cell r-${ITEMS[it.id].rarity}`);
@@ -901,7 +994,7 @@ function finish(ms) {
         if (it.n > 1) box.append(el('span', String(it.n), 'n'));
         list.append(box);
       }
-      rows.push(stat, list);
+      rows.push(stat, ...(w.school ? [] : [list]));
     } else {
       rows.push(el('h2', o.title ?? '你死了'), el('p', o.reason ?? (o.weapon ? `${o.killer}用${o.weapon}打倒了你，身上的東西都沒了。` : `${o.killer || '敵人'}，身上的東西都沒了。`)), stat);
       put('撐了多久', clock(w.time - (w.since ?? 0)));
@@ -958,6 +1051,7 @@ function frame(now) {
   last = now;
   if (!w) return void ambience.update(null, { on: false, dt: 0, volume: tune.volume, ambience: tune.ambience, music: tune.music });
   if (w.test && w.player.dead && w.time - w.player.deathTime > TEST.again) testAgain();
+  if (w.school && w.player.dead && w.time - w.player.deathTime > SCHOOL.again) schoolBack();
   const p = w.player;
   const on = running();
   if (on) {
@@ -1050,12 +1144,14 @@ function frame(now) {
   hud.pings = marks.list;
   guided.guide = tune.guide > 0;
   guide.update(playing ? dt : 0, {
-    context: ended || w.test ? null : w.safehouse ? 'safe' : 'raid', visible: playing && !uiOpen && !p.dead && !AUTO,
+    context: ended || w.test || w.school ? null : w.safehouse ? 'safe' : 'raid', visible: playing && !uiOpen && !p.dead && !AUTO,
     lootingStash: Boolean(w.safehouse && w.stash && p.looting === w.stash.id), lootingAny: !w.safehouse && p.looting !== null, invOpen: inv.open && p.looting === null,
     shop: shop.open ? shop.mode : null, deploy: !$('deploy').hidden, aid: profile ? !aidReady(profile) : shop.open, rangeShot: tried, extracting: p.extractT > 0 || Boolean(p.result?.extracted),
   });
-  tips.update(playing ? dt : 0, { w, p, yaw, fov, top: watch.top, red: watch.red.size }, guided.guide && !guide.hiddenByUser && !w.safehouse && !w.test && playing && !ended && !uiOpen && !p.dead && !p.downed && !spect && !AUTO);
-  spot.update(playing ? dt : 0, { w, guide, view: eye, busy: (buttons & 3) !== 0 || spect || Boolean(tips.now), on: tune.spot > 0 });
+  if (guide.context) lessons.off();
+  else lessons.update(w, playing && !uiOpen && !p.dead && !p.result && !ended);
+  tips.update(playing ? dt : 0, { w, p, yaw, fov, top: watch.top, red: watch.red.size }, guided.guide && !guide.hiddenByUser && !w.safehouse && !w.test && !w.school && playing && !ended && !uiOpen && !p.dead && !p.downed && !spect && !AUTO);
+  spot.update(playing ? dt : 0, { w, guide: w.school ? lessons : guide, view: eye, busy: (buttons & 3) !== 0 || spect || Boolean(tips.now), on: tune.spot > 0 });
   $('shop').classList.toggle('want-aid', guided.guide && guide.wantAid);
   inv.update(w);
   if (shop.open) shop.update(w, profile);

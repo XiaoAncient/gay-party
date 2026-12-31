@@ -54,7 +54,8 @@
     <p class="worth" id="gear"></p>
     <p id="noaid" hidden>你身上沒有槍。大廳的商人那裡可以領免費補給（手槍、子彈、繃帶、夾板），領了按 Tab，對槍按右鍵裝上。</p>
     <p id="intel"></p>
-    <div class="btns"><button class="go" id="leave">出發</button><button class="no" id="stay">先不要</button><button class="no" id="testgo">測試房間</button></div>
+    <p id="schoolnote" hidden>第一次自己出發會先進新手教學：一張小地圖，約 5 分鐘。用的是借的槍，死了會重來，你的東西不會掉；在裡面搜到的可以帶回來。</p>
+    <div class="btns"><button class="go" id="leave">出發</button><button class="no" id="skip" hidden>跳過教學，直接出發</button><button class="no" id="stay">先不要</button><button class="no" id="schoolgo" hidden>新手教學</button><button class="no" id="testgo">測試房間</button></div>
     <form id="pass" hidden autocomplete="off"><label for="passbox">測試房間的密碼</label><input id="passbox" type="password" maxlength="32" autocomplete="off"><button class="no">進入</button></form>
     <p id="passmsg" role="status"></p>
     <section id="netbox" hidden></section>
@@ -75,6 +76,7 @@
     <div id="unsure" hidden><button id="retry">再讀一次</button><button id="temp">先用新的存檔玩</button></div>
     <section>
       <h2>存檔</h2>
+      <div id="slots3" role="group" aria-label="三格存檔"></div>
       <p id="stats"></p>
       <p id="where"></p>
       <button id="export" class="small">匯出</button><button id="import" class="small">匯入</button><button id="fresh" class="small">重新開始</button>

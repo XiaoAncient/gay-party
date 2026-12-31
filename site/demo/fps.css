@@ -142,6 +142,16 @@ a { color: #ffd45f; }
 #load { position: fixed; inset: 0; display: grid; place-items: center; font-size: 22px; font-weight: 900; color: #fff6da; background: #0b0c0a; }
 #stats, #where, #savemsg { font-size: 14px; color: #e7dfc8; }
 #where { color: #d8cba4; }
+#slots3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin: 4px 0 14px; }
+.slot { display: flex; flex-direction: column; min-width: 0; padding: 10px 12px 12px; background: #2c2f27; border: 3px solid var(--ink); }
+.slot.on { border-color: var(--gold); }
+.slot h3 { margin: 0; font-size: 17px; font-weight: 900; line-height: 1.35; color: #fff6da; overflow-wrap: anywhere; }
+.slot small { margin-bottom: 6px; font-size: 13px; color: #b9ae8c; }
+.slot.on small { color: #ffd45f; }
+.slot p { margin: 0; font-size: 13px; line-height: 1.6; color: #e7dfc8; }
+.slot input { width: 100%; font: 900 16px/1.4 var(--zh); color: var(--ink); background: #f0e8d0; border: 2px solid var(--ink); }
+.slot .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 10px; }
+.slot .acts button { margin: 0; padding: 4px 9px; }
 #savemsg:not(:empty) { margin-top: 12px; color: #ffd45f; }
 #backrow { margin-top: 12px; }
 #backrow label { width: 50px; }

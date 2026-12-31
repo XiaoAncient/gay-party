@@ -1,7 +1,7 @@
 
 import { DRAW, DT, MATE } from './fdata.js';
 import { handCycled } from './fsim.js';
-import { Hands, raiseAct, raiseKind } from './fhold.js';
+import { Hands, joinOf, raiseAct, raiseKind } from './fhold.js';
 import { drawViewGun, gunModel, joint, Parts } from './fmodel.js';
 import { yAct, yTime } from './fshow.js';
 import { blendM } from './fgore.js';
@@ -83,9 +83,14 @@ export class MateLoad {
     this.shot = e.shotN;
     const up = m.t >= m.total;
     const blade = item.kind !== 'gun';
+    const was = m.t;
     if (!up) m.t = Math.min(m.hurry ? m.total : Infinity, m.t + dt * (m.hurry ? MATE.swap.hurry : 1));
     else if (!m.hurry || !blade) m.t += dt;
     if (up && m.hurry) m.w -= dt / MATE.swap.drop;
+    else if (m.hurry && m.act && !m.look && joinOf(item) === 0) {
+      m.wait += m.t - was;
+      m.w -= dt / MATE.swap.drop;
+    }
     if (m.act === null && m.t > m.wait) {
       const it = withAmmo(item, fullOf(e));
       if (m.look) m.act = blade ? 'look' : yAct(item.id, it.it.mag > 0);
@@ -107,7 +112,7 @@ export class MateLoad {
     let t = 0;
     if (m?.old && m.t < m.put) [old, t] = [m.old, (m.t / m.put) * put];
     else if (m && m.t < m.total) t = put * (1 - (m.t - m.put) / (m.total - m.put));
-    this.move = { old, item, t, w: 1, len: 0, act: null, wait: lead + T * DRAW.join, total, put };
+    this.move = { old, item, t, w: 1, len: 0, act: null, wait: joinOf(item) ? lead + T * DRAW.join : put + (total - put) * MATE.swap.grab, total, put };
   }
 }
 const HOLSTER = {

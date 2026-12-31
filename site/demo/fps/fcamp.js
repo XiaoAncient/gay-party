@@ -25,17 +25,18 @@ const tidy = (profile) => {
   refreshTrader(profile);
   return lean(profile);
 };
-function welcome(profile, gift) {
+function welcome(profile, { gift, school } = {}) {
+  if (['done', 'skip'].includes(school)) profile.school = school;
   profile.gift = Number.isInteger(gift) && gift >= 0 && gift <= CASE.gift ? gift : CASE.gift;
   if (gift === undefined) profile.stash.push({ id: CASE.id, n: 1 });
   return profile;
 }
-export const load = (raw) => tidy(welcome(raw ? sanitizeProfile(raw) : newProfile(), raw?.gift));
+export const load = (raw) => tidy(welcome(raw ? sanitizeProfile(raw) : newProfile(), raw ?? {}));
 export function importSave(text) {
   try {
     const raw = JSON.parse(text);
     if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.version) || typeof raw.loadout !== 'object' || !Array.isArray(raw.stash)) return null;
-    return tidy(welcome({ ...sanitizeProfile(raw), inRaid: false }, raw.gift));
+    return tidy(welcome({ ...sanitizeProfile(raw), inRaid: false }, raw));
   } catch {
     return null;
   }
