@@ -51,6 +51,7 @@ export class Watch {
   }
   update(w, yaw, dt) {
     for (const [id, t] of this.red) t - dt > 0 ? this.red.set(id, t - dt) : this.red.delete(id);
+    if (Number.isFinite(w.school?.brief)) for (const e of w.enemies) if (e.hot) this.red.set(e.id, HOLD);
     const list = marks(w, yaw, this.red);
     this.top = Math.max(0, ...list.filter((m) => m.level < 2).map((m) => m.k));
     this.pool.forEach((g, i) => {
