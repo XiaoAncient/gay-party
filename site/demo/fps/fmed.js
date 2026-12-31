@@ -58,10 +58,10 @@ export class Medic {
 const ELBOW = { L: [-0.3, -0.21, 0.29], R: [0.27, -0.34, 0.02] };
 const FORE = { v: HOLDS.open.v.map((n) => n * 0.8) };
 const BAR = 0.0135;
-class Scene {
+export class Scene {
   constructor(out, k, elbow, tint) {
     const s = k * k * (3 - 2 * k);
-    Object.assign(this, { out, tint, mate: elbow !== null, lift: 0, low: (1 - s) * MED.drop, E: { L: elbow?.L ?? ELBOW.L, R: elbow?.R ?? ELBOW.R }, wrist: {} });
+    Object.assign(this, { out, tint, mate: elbow !== null, lift: 0, low: (1 - s) * MED.drop, E: { L: elbow?.L ?? ELBOW.L, R: elbow?.R ?? ELBOW.R }, wrist: {}, H: {} });
   }
   cuff(d) {
     const t = Math.max(0, (d - 0.056) / 0.42);
@@ -80,9 +80,13 @@ class Scene {
     const U = side === 'R' ? cross(F, R) : cross(R, F);
     const H = { o: cam([o[0], o[1] - this.low, o[2]]), r: cam(R), u: cam(U), f: cam(F) };
     this.wrist[side] = H.o;
+    this.H[side] = H;
     drawHand(this.out, H, h, this.tint);
     const e = this.E[side];
     drawArm(this.out, H.o, cam([e[0], e[1] - this.low * 0.6, e[2]]), CAMERA.u, this.tint);
+  }
+  blood(side, k = 1) {
+    this.out.add('med.blood', this.H[side], this.tint * k);
   }
   bar(side, p, axis, R, h, reach = 0.06, depth = BAR + R) {
     const u = unit(axis);
@@ -325,6 +329,16 @@ export function medGeo() {
     g.set('cloth', col).loft([[-w, 0.97], [-w * 0.8, 1.02], [0, 1.045], [w * 0.8, 1.02], [w, 0.97]].map(([z, k]) => ring(0, 0, z, k, k, 2, 20)), { cap: false });
     g.set('cloth', col.map((v) => v * 0.62)).loft([[w * 0.86, 1.012], [w * 1.02, 0.97]].map(([z, k]) => ring(0, 0, z, k * 1.004, k * 1.004, 2, 20)), { cap: false });
   };
+  make('blood', (g) => {
+    const spots = [[1, 0.012, 0.07, 0.013, 0.014], [1, -0.018, 0.05, 0.008, 0.02], [1, 0.016, 0.03, 0.006, 0.01], [-1, 0, 0.055, 0.028, 0.03], [-1, 0.014, 0.024, 0.014, 0.018]];
+    spots.forEach(([s, y, z, a, b], i) => {
+      g.set('leather', i % 2 ? [0.24, 0.02, 0.018] : [0.36, 0.028, 0.022]).loft([[0.004, 1], [(s > 0 ? 0.0165 : 0.0185) + i * 0.0002, 0.92], [(s > 0 ? 0.0175 : 0.0195) + i * 0.0002, 0.5]].map(([x, k]) => Array.from({ length: 14 }, (_, n) => {
+        const t = (n / 14) * Math.PI * 2;
+        const r = k * (1 + 0.22 * Math.sin(t * 3 + i) + 0.12 * Math.sin(t * 5 + i * 2));
+        return [s * x, y + Math.cos(t) * a * r, z + Math.sin(t) * b * r];
+      })));
+    });
+  });
   const strip = (g, col, w) => g.set('cloth', col).box(-w, -0.0007, 0, w, 0.0007, 1);
   make('roll', (g) => roll(g, WHITE, 0.025, 0.016));
   make('rag', (g) => roll(g, RAG, 0.026, 0.017, 0.12));

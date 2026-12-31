@@ -2,6 +2,7 @@
 import { DEATHS, springTo } from './fbody.js';
 import { sightOf } from './fmodel.js';
 import { Hands, inHurry, raiseAct, raiseKind } from './fhold.js';
+import { Fallen } from './fdown.js';
 import { Medic } from './fmed.js';
 import { DT, HOME, MOUSE, MOVES, NIGHT, PING_UI, PLACES, TUNE, TUNE_INFO, QUALITY, SPAWN_FIGHT } from './fdata.js';
 import { createWorld, createSafe, facingThing, step, emptyCmd, dirOf, eyeOf, gunOf, lampOf, PITCH_MAX } from './fsim.js';
@@ -129,6 +130,7 @@ let oldYaw = 0;
 let oldPitch = 0;
 let climb = [0, 0];
 const medic = new Medic();
+const fallen = new Fallen();
 const hands = new Hands();
 let toss = null;
 let callT = 2.5;
@@ -946,7 +948,8 @@ function frame(now) {
   const same = shown?.it === item?.it;
   const cure = medic.step(p.dead || p.downed ? null : p.using, step1);
   if (AUTO && q.has('med')) Object.assign(cure, { stow: 1, heal: { id: q.get('med'), b: num('b', 0.5), k: num('k', 1) } });
-  showing = raise && raise.b > 0 && raise.w >= 1 && !cure.heal ? { act: hands.draw?.from === 0 ? 'look' : 'draw', t: raise.b * raise.len, len: raise.len } : null;
+  const fell = fallen.step(p, on ? (Math.hypot(p.x - p.px, p.y - p.py) / DT) * dt : 0, step1, (buttons & 3) !== 0 || p.reloadT > 0 || p.fireCd > 0);
+  showing = raise && raise.b > 0 && raise.w >= 1 && !cure.heal && !fell.stow ? { act: hands.draw?.from === 0 ? 'look' : 'draw', t: raise.b * raise.len, len: raise.len } : null;
   const fix = { reload: q.has('reload') ? num('reload', 0.5) : undefined, empty: q.has('empty'), press: q.has('press'), cycle: q.has('cycle') ? num('cycle', 0.5) : undefined };
   const act = hands.of(p, same ? item : null, step1, on ? Math.max(0, DT - acc) : 0, fix);
   const scoped = item?.kind === 'gun' && sightOf(item.id, item.att).scoped && p.aim > 0.95 && same;
@@ -958,8 +961,9 @@ function frame(now) {
     cam, seat,
     yaw, pitch, alpha, item: shown, aim: nowAim(), bright: tune.bright, kick: mid('kick'), kickYaw: mid('kickYaw'), push: mid('push'), sway: [feel.sx, feel.sy], strafe: feel.strafe, breath: Math.sin(w.time * 1.6),
     shut: Math.min(1, 0.02 + (shutT / 0.35) ** 2), nvg: !seat && !p.dead && inSewer(w, p.x, p.y) && lightOf(p) === 'nvg',
-    roll: feel.fall + feel.hit * 0.12 + feel.strafe * 0.008, dt: on ? dt : 0, fov, far: far(), bob, move: feel.move, shake: tune.shake, run: Math.max(0, Math.min(1, feel.run)), lower: Math.max(down, feel.lower, cure.stow * cure.stow * (3 - 2 * cure.stow)), raise, heal: cure.heal, ...act,
-    swing: q.has('swing') ? { t: num('swing', 0.4), windup: 0.4, recover: 0.6 } : sw, toss: throwing, laser: laserAt(p), hideGun: p.dead || Boolean(p.downed) || scoped,
+    roll: fell.roll * tune.shake + feel.fall + feel.hit * 0.12 + feel.strafe * 0.008, dt: on ? dt : 0, fov, far: far(), bob, move: feel.move, shake: tune.shake, run: Math.max(0, Math.min(1, feel.run)), lower: Math.max(down, feel.lower, fell.stow, cure.stow * cure.stow * (3 - 2 * cure.stow)), raise, heal: cure.heal, ...act,
+    swing: q.has('swing') ? { t: num('swing', 0.4), windup: 0.4, recover: 0.6 } : sw, toss: throwing, laser: laserAt(p), hideGun: p.dead || (scoped && !fell.pose),
+    down: fell.pose, dip: fell.dip, side: p.helper ? Math.atan2(p.helper.y - p.y, p.helper.x - p.x) - yaw : 0,
   });
   const eye = view.at;
   marks.show(seat ?? p, eye, mark, on ? dt : 0);

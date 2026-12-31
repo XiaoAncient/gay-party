@@ -451,7 +451,7 @@ export function stepBody(w, p, c, move) {
   updateStance(w, p, c);
   p.switchT = Math.max(0, p.switchT - DT);
   const run = c.sprint && c.fwd > 0 && !p.prone && p.stanceT <= 0;
-  const slow = (p.prone ? MOVES.proneSpeed / 1.6 : 1) * (p.stanceT > 0 ? 0.3 : 1) * (1 - 0.35 * Math.abs(p.lean));
+  const slow = p.downed ? 1 : (p.prone ? MOVES.proneSpeed / 1.6 : 1) * (p.stanceT > 0 ? 0.3 : 1) * (1 - 0.35 * Math.abs(p.lean));
   const len = Math.hypot(c.fwd, c.side) || 1;
   const f = (c.fwd / len) * slow;
   const s = (c.side / len) * slow;
