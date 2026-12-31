@@ -19,6 +19,14 @@ export function project(q, v) {
   const k = v.w / 2 / Math.tan((v.fov * Math.PI) / 360) / Math.max(0.05, Math.abs(f));
   return { x: v.w / 2 + r * k, y: v.h / 2 - u * k, front: f > 0.05, side: Math.atan2(u, r) };
 }
+export function edgeOf(at, v, m) {
+  if (at.front && at.x > m && at.x < v.w - m && at.y > m && at.y < v.h - m) return null;
+  let dx = at.x - v.w / 2;
+  const dy = at.front ? at.y - v.h / 2 : v.h * 0.2;
+  if (!at.front) dx = Math.sign(dx || 1) * v.w;
+  const k = Math.min((v.w / 2 - m) / Math.max(1, Math.abs(dx)), (v.h / 2 - m) / Math.max(1, Math.abs(dy)));
+  return { x: v.w / 2 + dx * k, y: v.h / 2 + dy * k, off: Math.atan2(dy, dx) };
+}
 export function pointAt(w, dir) {
   const from = eyeOf(w.player);
   const t = rayWorld(w, from, dir, PING_UI.far, 'sight')?.t ?? PING_UI.far;
@@ -81,17 +89,10 @@ export class Marks extends Pings {
       const [stick, tip, plate, text] = g.children;
       const dist = Math.round(Math.hypot(q.x - p.x, q.y - p.y));
       const at = project({ x: q.x, y: q.y, z: 0.1 }, v);
-      const m = 44;
-      const seen = at.front && at.x > m && at.x < v.w - m && at.y > m && at.y < v.h - m;
-      let [x, y] = [at.x, at.y];
-      if (!seen) {
-        let dx = (at.front ? 1 : -1) * (at.x - v.w / 2);
-        let dy = at.front ? at.y - v.h / 2 : v.h * 0.2;
-        if (!at.front) dx = Math.sign(dx || 1) * v.w;
-        const k = Math.min((v.w / 2 - m) / Math.max(1, Math.abs(dx)), (v.h / 2 - m) / Math.max(1, Math.abs(dy)));
-        [x, y] = [v.w / 2 + dx * k, v.h / 2 + dy * k];
-        tip.setAttribute('transform', `rotate(${((Math.atan2(dy, dx) * 180) / Math.PI).toFixed(1)})`);
-      }
+      const edge = edgeOf(at, v, 44);
+      const seen = !edge;
+      const { x, y } = edge ?? at;
+      if (edge) tip.setAttribute('transform', `rotate(${((edge.off * 180) / Math.PI).toFixed(1)})`);
       stick.style.display = seen ? '' : 'none';
       tip.style.display = seen ? 'none' : '';
       const blink = (q.k === 'warn' || q.k === 'help') && q.age < 2 && Math.floor(q.age * 6) % 2 === 1;

@@ -173,6 +173,15 @@ button:disabled { opacity: 0.5; cursor: default; }
 #guide li { padding-left: 14px; color: #ffffff90; }
 #guide li.now { padding-left: 9px; color: #fff; border-left: 5px solid #ffd45f; }
 #guide .foot { font-size: 11px; color: #ffffff80; }
+#spot { inset: 0; overflow: hidden; }
+#toast, #hint, #job, #subs, #guide { z-index: 1; }
+#spot > div { position: absolute; left: 0; top: 0; }
+#spot .hole { border: 4px solid #ffd45f; border-radius: 6px; box-shadow: 0 0 0 3px #15140f; }
+#spot .hole.round { border-radius: 50%; border-style: dashed; }
+#spot .way { width: 0; height: 0; }
+#spot .way::after { content: ''; position: absolute; left: -12px; top: -15px; border: 15px solid transparent; border-right-width: 0; border-left: 24px solid #ffd45f; }
+#spot .tag { max-width: min(300px, 60vw); padding: 5px 12px 6px; font-weight: 900; font-size: 15px; color: var(--ink); background: #ffd45f; border: 3px solid var(--ink); -webkit-text-stroke: 0; white-space: nowrap; }
+#spot .cap { left: 50%; top: 66%; transform: translateX(-50%); padding: 8px 22px 10px; font: 900 26px/1.2 var(--zh); color: var(--ink); background: #f0e8d0; border: 3px solid var(--ink); border-bottom-width: 8px; border-radius: 6px; -webkit-text-stroke: 0; }
 #guide.mini { width: auto; padding: 3px 10px; }
 #crit { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px 6px #a8160a; animation: crit 1s ease-in-out infinite alternate; }
 @keyframes crit { from { opacity: 0.1; } to { opacity: 0.45; } }

@@ -40,6 +40,7 @@
   <div id="quick"></div>
   <div id="ammo"><span id="gun"></span><div id="rounds"><span id="loading"></span><strong id="mag"></strong><em id="all"></em></div><span id="ammoid"></span><div id="slots"></div><div id="bombs"></div></div>
   <div id="fps"></div>
+  <div id="spot" hidden></div>
   <div id="guide" hidden></div>
 </div>
 <div id="inv" hidden></div>
@@ -90,7 +91,7 @@
       背包裡：左鍵 只搬東西（箱子和背包之間）　右鍵 使用、裝備　拖到外面 丟掉　子彈拖到槍上 一發一發壓進彈匣（開槍或 R 停下來）<br>
       <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>、滾輪 主武器、副武器、近戰　<kbd>4</kbd>～<kbd>8</kbd> 快捷欄的醫療用品<br>
       <kbd>G</kbd> 手榴彈　<kbd>V</kbd> 閃光彈　<kbd>X</kbd> 汽油彈　<kbd>B</kbd> 煙霧彈（往看的地方丟）<br>
-      滑鼠中鍵 標記，按住可以選種類（同一個地方再標一次就收回）　<kbd>O</kbd> 收起新手指引<br>
+      滑鼠中鍵 標記，按住可以選種類（同一個地方再標一次就收回）　<kbd>O</kbd> 收起新手指引和聚光燈<br>
       方向鍵 也能轉視角　<kbd>Esc</kbd> 暫停（連線的時候不會停）</p>
       <p id="netkeys" hidden>連線：在出發的門那裡「和朋友一起玩」。隊友倒地了，走到旁邊站著不動、按住 <kbd>F</kbd> 把他扶起來；30 秒沒有人扶就死了。大家都倒地就沒有人能扶。死了之後可以看隊友，或回安全屋重新整裝再回到隊伍。</p>
       <p id="roominfo" hidden>房間開在房主的網頁裡：房主要用電腦開，網頁不能關，切到別的分頁沒關係。房號是靠 <a href="https://peerjs.com" target="_blank" rel="noopener">PeerJS</a> 的免費服務找到對方的，找到之後兩台電腦直接連；直接連不上的時候，加密過的內容會由它轉送。連線的人（和這個服務）看得到彼此的 IP，房號只給認識的人。</p>

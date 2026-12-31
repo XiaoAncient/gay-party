@@ -16,6 +16,7 @@ import { Watch } from './fwatch.js';
 import { Ripples } from './fripple.js';
 import { Marks, Numbers, choiceOf, pointAt } from './fmarks.js';
 import { FpsGuide } from './fguide.js';
+import { Spot } from './fspot.js';
 import { Hud, clock } from './fhud.js';
 import { Bag } from './fbag.js';
 import { pic } from './ficons.js';
@@ -79,6 +80,7 @@ const ripples = new Ripples($('ripples'));
 const marks = new Marks($('pings'), $('wheel'));
 const numbers = new Numbers($('numbers'));
 const guide = new FpsGuide($('guide'), guided, () => save());
+const spot = new Spot($('spot'));
 const hud = new Hud();
 const inv = new Bag($('inv'));
 inv.say = (text) => hud.say(text, '', 1.6);
@@ -1048,6 +1050,7 @@ function frame(now) {
     lootingStash: Boolean(w.safehouse && w.stash && p.looting === w.stash.id), lootingAny: !w.safehouse && p.looting !== null, invOpen: inv.open && p.looting === null,
     shop: shop.open ? shop.mode : null, deploy: !$('deploy').hidden, rangeShot: tried, extracting: p.extractT > 0 || Boolean(p.result?.extracted),
   });
+  spot.update(playing ? dt : 0, { w, guide, view: eye, busy: (buttons & 3) !== 0 || spect, on: tune.spot > 0 });
   inv.update(w);
   if (shop.open) shop.update(w, profile);
   if (w.merchant && playing && !uiOpen && (callT -= on ? dt : 0) <= 0 && Math.hypot(w.merchant.x - p.x, w.merchant.y - p.y) < 6) {
@@ -1122,4 +1125,4 @@ if (AUTO) {
   if (served || ROOMS) await openOnline();
   openSave();
 }
-if (AUTO || q.has('debug')) window.fpsDemo = { get w() { return w; }, get online() { return online; }, view, sfx, ambience, marks, numbers, hud, hands, q, inv, shop, store, get profile() { return profile; } };
+if (AUTO || q.has('debug')) window.fpsDemo = { get w() { return w; }, get online() { return online; }, view, sfx, ambience, marks, numbers, guide, spot, hud, hands, q, inv, shop, store, get profile() { return profile; } };
