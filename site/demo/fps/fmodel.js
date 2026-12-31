@@ -163,11 +163,16 @@ function holdAt(k, t) {
   const q = Math.max(0, Math.min(1, (t - k[i - 1][0]) / (k[i][0] - k[i - 1][0] || 1)));
   return [k[i - 1][1], k[i][1], q * q * (3 - 2 * q)];
 }
+const pouch = (g, x, y, z) => {
+  if (!g.fromVest) return [x, y, z];
+  const k = Math.max(0, Math.min(1, -y / 0.28));
+  return [x - 0.1 * g.low * k, y * (1 - 0.62 * g.low * k), z + (g.drum ? 0.17 * k : 0)];
+};
 export function magPose(g, u, empty, pistol) {
   const e = empty ? 0.72 : 1;
   const t = Math.min(1, u / e);
   const [x, y, z] = g.mag;
-  const down = [x - 0.1, y - 0.32, z - 0.12];
+  const down = pouch(g, x - 0.1, y - 0.32, g.fromVest ? Math.min(z - 0.12, -0.1) : z - 0.12);
   const back = pistol ? -0.045 : -0.08;
   const rack = [g.rack[0], g.rack[1], g.rack[2] + back];
   const own = pistol || g.rack[0] < 0;
@@ -217,12 +222,12 @@ const FEED_LOOP = [...FEED.slice(-2).map(([t, v]) => [t - 1, v]), ...FEED, ...FE
 export function shellPose(g, u, k, first = false, lead = 0, drop = false) {
   const port = g.port ?? [0, -0.034, 0.13];
   const path = first ? [[-lead, g.fore.map((v, i) => v - port[i])], ...FEED.slice(1), ...FEED.slice(0, 2).map(([t, v]) => [t + 1, v])] : FEED_LOOP;
-  const at3 = curve(path, u).map((v, i) => v + port[i]);
+  const at3 = pouch(g, ...curve(path, u)).map((v, i) => v + port[i]);
   const K = k * k * (3 - 2 * k);
   const c = first && u < 0 ? 0 : (((u % 1) + 1) % 1);
   const old = first ? 0 : key([[0, 0.65], [0.3, 0]], c);
   return {
-    hand: g.fore.map((v, i) => v + (at3[i] - v) * K - (drop && i === 1 ? DROP * Math.sin(Math.PI * K) : 0)),
+    hand: g.fore.map((v, i) => v + (at3[i] - v) * K - (drop && i === 1 ? DROP * (1 - 0.9 * (g.low ?? 0)) * Math.sin(Math.PI * K) : 0)),
     shell: drop ? K > 0.5 : c > 0.36 && c < 0.95,
     dip: key([[0.4, 1], [0.74, 0]], c),
     reach: (first && u < 0 ? 0 : (1 - Math.cos(c * 2 * Math.PI)) / 2) * K,
@@ -243,10 +248,10 @@ export function bowPose(g, u, k, drop = false) {
   const rest = [0, 0.052, g.string - BOW_REST];
   const back = [0, 0.052, 0.045 - BOW_REST];
   const seat = [0, 0.05, 0.2];
-  const path = [[0, g.fore], [0.17, rest], [0.36, back], [0.4, [0, 0.062, 0.03]], [0.56, [-0.12, -0.4, -0.06]], [0.74, [-0.01, 0.1, 0.15]], [0.88, seat], [1, seat]];
+  const path = [[0, g.fore], [0.17, rest], [0.36, back], [0.4, [0, 0.062, 0.03]], [0.56, pouch(g, -0.12, -0.4, -0.06)], [0.74, [-0.01, 0.1, 0.15]], [0.88, seat], [1, seat]];
   const at3 = curve(path, u);
   const K = k * k * (3 - 2 * k);
-  const hand = g.fore.map((v, i) => v + (at3[i] - v) * K - (drop && i === 1 ? DROP * Math.sin(Math.PI * K) : 0));
+  const hand = g.fore.map((v, i) => v + (at3[i] - v) * K - (drop && i === 1 ? DROP * (1 - 0.9 * (g.low ?? 0)) * Math.sin(Math.PI * K) : 0));
   const pulled = u < 0.17 ? 0 : u < 0.36 ? (at3[2] - rest[2]) / (back[2] - rest[2]) : 1;
   const holds = [[0, 'fore'], [0.15, 'hook'], [0.4, 'hook'], [0.52, 'shell'], [1, 'shell']];
   return {
@@ -387,7 +392,7 @@ const ELBOW = { right: [0.23, -0.34, 0.14], left: [-0.19, -0.38, -0.02] };
 const AIM_ELBOW = [0.15, -0.16, 0.25];
 const KNIFE_ELBOW = { right: [0.26, -0.37, 0], left: [-0.16, -0.42, 0] };
 export function drawViewGun(out, id, v, tint = 1) {
-  const g = gunModel(id);
+  const g = v.body ? { ...gunModel(id), ...v.body } : gunModel(id);
   let act = null;
   if (v.raise?.act === 'show' && v.raise.b > 0) {
     const q = showParts(id, v.loaded !== false, v.raise.b);
@@ -552,7 +557,7 @@ export function drawViewGun(out, id, v, tint = 1) {
     S0.o = S0.o.map((n, i) => n + (v.breath ?? 0) * (i === 1 ? 0.002 : 0) + (i === 1 ? (Math.cos(v.bob * 2) - 1) * 0.005 * v.move : 0));
     box = mixFrame(from, S0, K);
     box.o = box.o.map((n, i) => n - M.u[i] * 0.05 * Math.sin(Math.PI * K));
-    M = joint(M, 0.07 * K, -0.13 * K, -0.04 * K, -0.25 * K, 0.1 * K, 0.35 * K);
+    M = joint(M, 0.07 * K, -0.13 * K, (g.fromVest ? (pistol ? -0.34 : -0.12) : -0.04) * K, -0.25 * K, 0.1 * K, 0.35 * K);
     move.mag = box;
     fore = [mx, my, mz];
   }

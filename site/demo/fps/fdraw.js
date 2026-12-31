@@ -726,7 +726,7 @@ export class View {
     if (w.pals) pairUp(w);
     for (const e of folk) {
       const near = Math.hypot(e.x - eye[0], e.y - eye[2]) < v.far;
-      if (near && !e.dead) animate(this.stateOf(e).anim, e, v.dt);
+      if (near && !e.dead) animate(this.stateOf(e).anim, e, v.dt, v.alpha);
     }
     for (const g of this.gibs) {
       stepGib(w, g, v.dt);

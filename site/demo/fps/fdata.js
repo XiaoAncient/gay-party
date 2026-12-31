@@ -74,7 +74,7 @@ export const FREE_KIT = {
   melee: { id: 'melee_knife' }, armor: null, helmet: null, backpack: null, secure: [],
   inv: [{ id: AID.ammo, n: AID.rounds - WEAPONS[AID.gun].mag }, { id: AID.med, n: AID.meds }, { id: AID.splint, n: AID.splints }],
 };
-export const MATE = { blade: [0.56, 0.05], med: [0.52, -0.1], arm: 1.75, idle: [0.13, 0.4, 0.27], mouth: [0.27, 0.02] };
+export const MATE = { blade: [0.56, 0.05], med: [0.52, -0.1], arm: 1.75, idle: [0.13, 0.4, 0.27], mouth: [0.27, 0.02], fore: 0.26 };
 export const MED = { slow: [0.16, 0.2, 0.16], fast: [0.07, 0.07, 0.14], drop: 0.36, turns: 5 };
 export const DOWN = { stow: 0.14, hands: 0.5, up: 0.28, kneel: 0.34, dip: 0.55, jolt: 2.6, roll: 0.13, stride: 0.95, look: [0.7, 1.15, 2.1, 2.6], press: [0.62, 0.74], pair: 2, shot: 0.7 };
 export const NIGHT = {
