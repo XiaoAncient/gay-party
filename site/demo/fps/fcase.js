@@ -40,12 +40,8 @@ export function openCase(w, profile, rnd) {
   w.stash.revealed = w.stash.items.length;
   return { id, rare, free, knife, inBag: list === w.player.inv };
 }
-export const REEL = { n: 46, stop: 40, time: 6.2, pass: [[6, 14], [17, 25], [28, 35]] };
-export function reelOf(id, rnd = Math.random) {
-  const list = Array.from({ length: REEL.n }, (_, i) => (i === REEL.stop ? id : pick(CASE.junk, rnd())));
-  for (const [from, to] of REEL.pass) list[from + Math.floor(rnd() * (to - from + 1))] = pick(CASE.rares, rnd());
-  return list;
-}
+export const REEL = { n: 46, stop: 40, time: 6.2 };
+export const reelOf = (id, rnd = Math.random) => Array.from({ length: REEL.n }, (_, i) => (i === REEL.stop ? id : rollCase(rnd).id));
 export function reelAt(t, off = 0) {
   const u = Math.min(1, Math.max(0, t / REEL.time));
   return 2 + (REEL.stop + off - 2) * (1 - (1 - u) ** 4);
