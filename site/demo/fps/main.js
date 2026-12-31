@@ -16,7 +16,9 @@ import { Watch } from './fwatch.js';
 import { Ripples } from './fripple.js';
 import { Marks, Numbers, choiceOf, pointAt } from './fmarks.js';
 import { FpsGuide } from './fguide.js';
+import { aidReady } from '../../src/sim/trader.js';
 import { Spot } from './fspot.js';
+import { Tips } from './ftips.js';
 import { Hud, clock } from './fhud.js';
 import { Bag } from './fbag.js';
 import { pic } from './ficons.js';
@@ -42,7 +44,7 @@ const KEY = 'fpsDemo2';
 const HOME_SHOT = AUTO && q.has('home');
 const tune = { ...TUNE };
 let quality = 'high';
-const guided = { guide: true, guideSafe: false, guideRaid: false, guideSafeSteps: '', guideRaidSteps: '' };
+const guided = { guide: true, guideSafe: false, guideRaid: false, guideSafeSteps: '', guideRaidSteps: '', guideTips: '' };
 let dummy = 0;
 let place = PLACES[0];
 let quickbar = cleanQuickbar(null);
@@ -54,7 +56,7 @@ try {
   if (PLACES.includes(s.place)) place = s.place;
   if (Number.isInteger(s.dummy) && s.dummy >= 0 && s.dummy <= 6) dummy = s.dummy;
   for (const k of ['guideSafe', 'guideRaid']) if (typeof s[k] === 'boolean') guided[k] = s[k];
-  for (const k of ['guideSafeSteps', 'guideRaidSteps']) if (/^[01]{0,12}$/.test(s[k] ?? '')) guided[k] = s[k] ?? '';
+  for (const k of ['guideSafeSteps', 'guideRaidSteps', 'guideTips']) if (/^[01]{0,12}$/.test(s[k] ?? '')) guided[k] = s[k] ?? '';
   for (const k of Object.keys(TUNE)) if (Number.isFinite(s[k])) tune[k] = Math.max(TUNE_INFO[k][0], Math.min(TUNE_INFO[k][1], s[k]));
 } catch {
 }
@@ -81,6 +83,7 @@ const marks = new Marks($('pings'), $('wheel'));
 const numbers = new Numbers($('numbers'));
 const guide = new FpsGuide($('guide'), guided, () => save());
 const spot = new Spot($('spot'));
+const tips = new Tips($('tip'), guided, () => save());
 const hud = new Hud();
 const inv = new Bag($('inv'));
 inv.say = (text) => hud.say(text, '', 1.6);
@@ -613,6 +616,7 @@ for (const id of PLACES) {
 function askDeploy() {
   syncProfile(w, profile);
   $('gear').textContent = gearText(profile);
+  $('noaid').hidden = !aidReady(profile) || w.player.weapons.some(Boolean);
   showPlace();
   keep();
   $('deploy').hidden = false;
@@ -1048,9 +1052,11 @@ function frame(now) {
   guide.update(playing ? dt : 0, {
     context: ended || w.test ? null : w.safehouse ? 'safe' : 'raid', visible: playing && !uiOpen && !p.dead && !AUTO,
     lootingStash: Boolean(w.safehouse && w.stash && p.looting === w.stash.id), lootingAny: !w.safehouse && p.looting !== null, invOpen: inv.open && p.looting === null,
-    shop: shop.open ? shop.mode : null, deploy: !$('deploy').hidden, rangeShot: tried, extracting: p.extractT > 0 || Boolean(p.result?.extracted),
+    shop: shop.open ? shop.mode : null, deploy: !$('deploy').hidden, aid: profile ? !aidReady(profile) : shop.open, rangeShot: tried, extracting: p.extractT > 0 || Boolean(p.result?.extracted),
   });
-  spot.update(playing ? dt : 0, { w, guide, view: eye, busy: (buttons & 3) !== 0 || spect, on: tune.spot > 0 });
+  tips.update(playing ? dt : 0, { w, p, yaw, fov, top: watch.top, red: watch.red.size }, guided.guide && !guide.hiddenByUser && !w.safehouse && !w.test && playing && !ended && !uiOpen && !p.dead && !p.downed && !spect && !AUTO);
+  spot.update(playing ? dt : 0, { w, guide, view: eye, busy: (buttons & 3) !== 0 || spect || Boolean(tips.now), on: tune.spot > 0 });
+  $('shop').classList.toggle('want-aid', guided.guide && guide.wantAid);
   inv.update(w);
   if (shop.open) shop.update(w, profile);
   if (w.merchant && playing && !uiOpen && (callT -= on ? dt : 0) <= 0 && Math.hypot(w.merchant.x - p.x, w.merchant.y - p.y) < 6) {

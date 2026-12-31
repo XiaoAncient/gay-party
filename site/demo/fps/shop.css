@@ -31,6 +31,7 @@
 .aid-box, .ins-box { margin-bottom: 0.8em; padding: 0.6em 0.8em; background: #3c3125; border: 3px solid var(--ink); }
 .aid-box { display: flex; align-items: center; gap: 1em; }
 .aid-text { flex: 1; }
+.want-aid .aid-box .bench-go:not(:disabled) { outline: 4px solid #ffd45f; outline-offset: 4px; }
 #shop[data-mode='trade'] .shop-col { width: calc(var(--c) * 6 + var(--gap) * 5 + 2em); }
 #shop .ins-box h4 { display: block; margin: 0 0 0.6em; font-size: 0.92em; font-weight: 500; line-height: 1.5; color: #d8cba4; }
 .ins-row { display: flex; align-items: center; gap: 0.8em; margin-top: 0.35em; }
@@ -102,6 +103,7 @@
 #about { white-space: pre-line; }
 .deploy-panel h3 { font-size: 1.6em; font-weight: 900; line-height: 1.2; color: #fff6da; }
 .deploy-panel .worth { color: #ffd98a; }
+#noaid { padding: 0.4em 0.8em; font-weight: 900; color: var(--ink); background: #ffd45f; border: 3px solid var(--ink); }
 .deploy-panel .btns { display: flex; flex-wrap: wrap; gap: 8px; align-self: end; margin-top: 0.8em; }
 #deploy .go { padding: 0.55em 2.6em; font-size: 1.15em; }
 #deploy .no { color: #f0e8d0; background: #363a32; }

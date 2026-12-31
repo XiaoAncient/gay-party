@@ -7,9 +7,9 @@ export const TEXT = {
     steps: [
       '臥室的倉庫箱按 F：存放東西',
       'Tab 打開背包，看看身上的東西',
-      '大廳的商人按 F：賣貴重品、買子彈繃帶',
+      '大廳的商人按 F：按「領取」拿免費補給，也能買賣東西',
       '工作間的工作檯按 F：修理、改造、配件、分解、升級',
-      '靶場：可以試槍（不耗子彈），按 F 換假人的防彈衣',
+      '靶場：按 1 拿槍，開一槍試試（不耗子彈），按 F 換假人的防彈衣',
       '有綠色牌子的門按 F 出發',
     ],
   },
@@ -33,6 +33,16 @@ export class FpsGuide extends Guide {
     super(root, settings, save);
     this.root.remove();
     this.root = root;
+  }
+  update(dt, c) {
+    super.update(dt, { ...c, shop: c.shop === 'bench' ? 'bench' : c.aid ? 'trade' : null });
+  }
+  reset() {
+    this.settings.guideTips = '';
+    super.reset();
+  }
+  get wantAid() {
+    return this.context === 'safe' && !this.done[2];
   }
   render() {
     const sig = [this.context, this.done, this.current, this.finishT > 0, this.hiddenByUser].join('|');

@@ -147,6 +147,7 @@ export const TUNE_INFO = {
   guide: [0, 1, 1, '新手指引'],
   spot: [0, 1, 1, '新手的聚光燈'],
 };
+export const TIP = { show: 7, read: 2.5, rest: 1.5, scan: 0.25, look: 35, hot: 4 };
 export const SPOT = { dim: 0.62, hold: 3.2, fade: 0.7, zoom: 0.45, look: 14, reach: 2.4, min: 64, most: 0.7, edge: 64, pad: 9, scan: 0.25, calm: 4, near: 40, heed: 0.2, brief: 15, back: 40 };
 export const MOUSE = { most: 0.5, big: 70, moving: 0.6, burst: 8, memory: 40, edge: 0.04, turn: [2.4, 1.1] };
 export const QUALITY = {

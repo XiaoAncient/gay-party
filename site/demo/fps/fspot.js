@@ -1,4 +1,5 @@
 
+import { WEAPONS } from '../../src/data/items.js';
 import { B } from '../../src/sim/tiles.js';
 import { extractDefs } from '../../src/sim/raid.js';
 import { edgeOf, project } from './fmarks.js';
@@ -10,6 +11,8 @@ const highOf = (b) => {
   const parts = SOLIDS[b]?.parts;
   return parts ? Math.min(2.2, Math.max(...parts.map((q) => q[1]))) : 0.4;
 };
+const worn = (p) => p.weapons.some(Boolean);
+const armed = (p) => worn(p) || p.inv.some((it) => WEAPONS[it.id]);
 const PERSON = { h: 1.8, r: 0.45 };
 const thing = (id, x, y, { h, r = 0.55 }) => ({ id, x, y, h, r });
 function tileOf(w, block) {
@@ -36,9 +39,9 @@ export const STEPS = {
   safe: [
     { say: '倉庫箱', at: (w) => w.stash && thing(w.stash.id, w.stash.x, w.stash.y, { h: highOf(B.STASHBOX) }) },
     { say: '打開背包', cap: 'Tab' },
-    { say: '商人', at: (w) => w.merchant && thing(w.merchant.id, w.merchant.x, w.merchant.y, PERSON) },
+    { say: '商人：領免費補給', at: (w) => w.merchant && thing(w.merchant.id, w.merchant.x, w.merchant.y, PERSON) },
     { say: '工作檯', at: (w) => tileOf(w, B.BENCH) },
-    { say: '靶場：開一槍', at: (w) => w.targets?.[0] && thing(w.targets[0].id, w.targets[0].x, w.targets[0].y, PERSON) },
+    { say: (w) => (worn(w.player) ? '靶場：開一槍' : armed(w.player) ? '按 Tab，對槍按右鍵裝上' : '沒有槍：先去買一把'), at: (w) => (armed(w.player) ? w.targets?.[0] : w.merchant) && thing(...['id', 'x', 'y'].map((k) => (armed(w.player) ? w.targets[0] : w.merchant)[k]), PERSON), hold: true },
     { say: '出發的門', at: (w) => tileOf(w, B.EXIT) },
   ],
   raid: [
@@ -120,7 +123,7 @@ export class Spot {
     if (!ring || (step.brief && this.t > SPOT.brief && Math.hypot(this.target.x - p.x, this.target.y - p.y) > SPOT.back)) return this.off();
     this.t += dt;
     this.zoom = Math.min(1, this.zoom + dt / SPOT.zoom);
-    this.draw(step, ring, view, p, guide);
+    this.draw(step, ring, view, w, guide);
   }
   find(step, w, view, dt) {
     if (step.at) {
@@ -145,7 +148,8 @@ export class Spot {
     }
     return this.ui;
   }
-  draw(step, spot, view, p, guide) {
+  draw(step, spot, view, w, guide) {
+    const p = w.player;
     const g = guide.root.getBoundingClientRect();
     const list = { x: g.left, y: g.top, w: g.width, h: g.height };
     const ring = besideOf(spot, list, view.h);
@@ -167,7 +171,7 @@ export class Spot {
     if (ring.off !== null) way.style.transform = `translate(${ring.x.toFixed(1)}px, ${ring.y.toFixed(1)}px) rotate(${ring.off.toFixed(2)}rad)`;
     const d = step.at ? Math.hypot(this.target.x - p.x, this.target.y - p.y) : 0;
     tag.hidden = Boolean(step.at) && d < SPOT.reach && ring.off === null;
-    const say = `${step.say}${step.at ? `　${Math.round(d)} m` : ''}`;
+    const say = `${typeof step.say === 'string' ? step.say : step.say(w)}${step.at ? `　${Math.round(d)} m` : ''}`;
     if (say !== this.say) {
       this.say = say;
       tag.replaceChildren(...(step.keys ?? []).map((q) => make('kbd', '', q)), say);
