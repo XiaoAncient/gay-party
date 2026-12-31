@@ -63,7 +63,7 @@ const DEATHS = ['back', 'front', 'spin', 'slow', 'crumple', 'sitback', 'stumble'
 const PARTS = ['head', 'torso', ...['upper', 'lower', 'thigh', 'shin'].flatMap((k) => [`${k}L`, `${k}R`])];
 const index = (list, v) => Math.max(0, list.indexOf(v));
 const ATTS = Object.keys(ATTACHMENTS).filter((k) => !ATTACHMENTS[k].types?.includes('helmet'));
-const packAtt = (e) => (e.kind === 'player' && e.gun?.att ? Object.values(e.gun.att).map((id) => ATTS.indexOf(id)).filter((i) => i >= 0) : null) || null;
+const packAtt = (e) => (e.gun?.att ? Object.values(e.gun.att).map((id) => ATTS.indexOf(id)).filter((i) => i >= 0) : null) || null;
 function cleanAtt(v) {
   if (!Array.isArray(v)) return null;
   const out = {};
