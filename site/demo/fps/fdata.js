@@ -8,6 +8,10 @@ export const DT = 1 / 60;
 export const WALL_H = 2.8;
 export const SEWER_H = 4.2;
 export const DOOR_H = 2.1;
+export const DOORS = {
+  jamb: 0.06, pin: 0.085, deep: 0.1, thick: 0.05, stop: 0.035, single: 0.853, pair: 0.914, near: 16,
+  open: (88 * Math.PI) / 180, stiff: 13, damp: 0.85, tap: 0.22, hold: 1.1, latch: 0.3, ajar: 0.3, slow: 0.85, back: 1.2,
+};
 export const TREE_H = 7;
 const TABLE = (z0, z1) => [[z0, z1, true, true, [0, 0.02, 1, 0.98]], ...[[0.02, 0.08], [0.86, 0.08], [0.02, 0.8], [0.86, 0.8]].map(([a, b]) => [0, z0, true, true, [a, b, a + 0.12, b + 0.12]])];
 const box = (h, bullet = true, sight = true, q) => ({ parts: [[0, h, bullet, sight, q]] });
@@ -90,6 +94,7 @@ export const FOES = ['scav', 'merc', 'boss', 'sniper', 'dog', 'zombie', 'mistman
 export const TEST = { pass: 0x72a6b987, hall: { x: 3, y: 3, w: 24, h: 16 }, range: { x0: 27, y0: 1, x1: 54, y1: 17 }, dummy: [50.5, 7], day: 0.8, again: 1.5 };
 export const SCHOOL = {
   lock: 'school', targets: [[13.5, 4.5], [17.5, 9.5], [21, 6.5]], hits: 3, ammo: 48, low: 12, cut: 70, floor: 20, day: 0.3, again: 1.5,
+  brief: [['calm', 5, 0, 0], ['white', 7, 0.06, 0.32], ['yellow', 7, 0.4, 0.92], ['red', 6, 1, 1]], keep: 2.2,
   foe: { gun: 'pistol_old', hp: 60 },
   loot: { crate: [['loot_can', 1], ['loot_lighter', 1], ['ammo_9mm', 20]], cabinet: [['loot_spoon', 1], ['loot_cigs', 2]], medbox: [['med_bandage', 3]] },
 };
@@ -295,7 +300,7 @@ export const PING_UI = { far: 60, hold: 0.22, dead: 24, max: 3 };
 export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
 export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
 export const NET = {
-  ver: 11,
+  ver: 12,
   port: 8789,
   back: 12,
   delay: 4,

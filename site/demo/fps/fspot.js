@@ -88,7 +88,7 @@ export function tagAt(ring, tag, W, H, avoid = [], order = ['up', 'down', 'right
 }
 export function fighting(w, hp) {
   const p = w.player;
-  if (w.safehouse) return false;
+  if (w.safehouse || Number.isFinite(w.school?.brief)) return false;
   return p.hp < hp - 0.01 || w.enemies.some((e) => !e.dead && (e.hot || e.heed > SPOT.heed) && Math.hypot(e.x - p.x, e.y - p.y) < SPOT.near);
 }
 export const dimAt = (t) => SPOT.dim * Math.min(1, t / 0.25) * (1 - Math.max(0, Math.min(1, (t - SPOT.hold) / SPOT.fade)));

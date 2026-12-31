@@ -2,7 +2,8 @@
 import { BORDER, CHUNK, PROP_SIZE, buildChunk, groundMap, lightField } from './fgeo.js';
 import { basis, Geo, GUNTEX, LEAVES, MATS, STRIDE } from './fshape.js';
 import { LOOK, SHADERS } from './fshader.js';
-import { PROPS, buildProps } from './fplants.js';
+import { PROP, PROPS, buildProps } from './fplants.js';
+import { Swings, doorPlan, doorPose } from './fdoor.js';
 import { attGeo, buildGun, fist, loadGeo, sleeve, throwGeo } from './fguns.js';
 import { bladeBits, meleeGeo } from './fblades.js';
 import { caseBits, caseGeo } from './fknives.js';
@@ -19,6 +20,7 @@ import { shapeOf } from './fspec.js';
 import { flashSeen, flashSize, floorAt, groundStain, inside, muzzleSmoke, relative, severed, splash, stepGib, tracerOf } from './fgore.js';
 import { lampOf } from './fsim.js';
 import { extractDefs, extractStatus } from '../../src/sim/raid.js';
+import { B } from '../../src/sim/tiles.js';
 import { smokeRadius } from '../../src/sim/throwables.js';
 import { WEAPONS } from '../../src/data/items.js';
 import { DRAW, FLASH, GORE, GUNPLAY, HOME, MOVES, NIGHT, QUALITY, SCHOOL, TEST } from './fdata.js';
@@ -274,6 +276,7 @@ export class View {
     for (const c of this.chunks?.values() ?? []) this.dropChunk(c);
     if (this.floor) this.gl.deleteTexture(this.floor);
     this.chunks = new Map();
+    this.swings = new Swings();
     this.w = w;
     w.light = lightField(w);
     this.floor = this.flatTex(groundMap(w.map), w.map.w, w.map.h, false);
@@ -298,6 +301,7 @@ export class View {
     const { w } = this;
     const dirty = w.dirty.splice(0);
     if (dirty.length) {
+      for (const [tx, ty, was, b] of dirty) this.swings.change(tx, ty, was, b);
       w.light = lightField(w);
       const redo = new Set();
       for (const [tx, ty] of dirty) for (let dy = -8; dy <= 8; dy += 8) for (let dx = -8; dx <= 8; dx += 8) for (const l of w.zoneGrid ? [0, 1] : [0]) redo.add(key(Math.floor((tx + dx) / CHUNK), Math.floor((ty + dy) / CHUNK), l));
@@ -347,9 +351,15 @@ export class View {
     const c = buildChunk(this.w, cx, cy, layer);
     const groups = [];
     for (const p of c.props) (groups[p[0]] ??= []).push(...p.slice(1));
-    this.chunks.set(k, { cx, cy, layer, solid: this.mesh(c.solid, 'mats'), ground: this.mesh(c.ground, 'mats'), props: groups.map((g) => g && new Float32Array(g)) });
+    this.chunks.set(k, { cx, cy, layer, solid: this.mesh(c.solid, 'mats'), ground: this.mesh(c.ground, 'mats'), props: groups.map((g) => g && new Float32Array(g)), doors: c.doors.map(([x, y]) => this.doorOf(x, y)) });
+  }
+  doorOf(x, y) {
+    const { w } = this;
+    const plan = doorPlan(w, x, y);
+    return { ...doorPose(w, x, y, plan), cx: x, cy: y, open: w.map.getBlock(x, y) === B.DOOR_OPEN, tint: 0.9 + ((x * 7 + y * 13) % 5) * 0.05, sky: plan.street ? 0.85 : Math.max(0.4, w.light[y * w.map.w + x]) };
   }
   onEvent(e) {
+    if (e.type === 'ease') this.swings.ease(Math.floor(e.x), Math.floor(e.y), e.on, this.w.map.getBlock(Math.floor(e.x), Math.floor(e.y)) === B.DOOR_OPEN);
     const d = e.d ?? { x: 0, y: 0, z: 0 };
     const q = () => (Math.random() - 0.5) * 2;
     const add = (n, col, speed, size, life, up = 1) => {
@@ -602,6 +612,11 @@ export class View {
           push(d2 < near2 ? P.pools.near : P.pools.far, a, i);
         }
       }
+      for (const d of c.doors) {
+        const P = this.props[PROP[d.name]];
+        const one = [d.x, 0, d.y, d.shut + d.turn * this.swings.at(d.cx, d.cy, d.open), 1, 1, d.tint, d.sky];
+        push((d.x - eye[0]) ** 2 + (d.y - eye[2]) ** 2 < (P.nearD * zoom) ** 2 ? P.pools.near : P.pools.far, one, 0);
+      }
     }
     const { gl } = this;
     for (const p of this.props) for (const l of Object.values(p.pools)) {
@@ -749,6 +764,7 @@ export class View {
     const zone = this.zone ? w.zones[this.zone - 1] : null;
     const layer = zone ? 1 : 0;
     const clip = zone ? new Float32Array([zone.x - 0.4, zone.y - 0.4, zone.x + zone.w + 0.4, zone.y + zone.h + 0.4]) : NOCLIP;
+    this.swings.step(v.dt);
     this.gather(eye, v.far, visible, layer);
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);

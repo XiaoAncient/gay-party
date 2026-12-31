@@ -9,7 +9,7 @@ const num = (v, a, b, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? M
 const r = (v, k = 1000) => Math.round(v * k) / k;
 export const r5 = (v) => r(v, 1e5);
 const PRESS = ['firePressed', 'crouch', 'prone', 'jump', 'lamp', 'use', 'reload', 'ammo', 'heal'];
-const HOLD = ['sprint', 'aiming', 'fire', 'useHeld'];
+const HOLD = ['sprint', 'aiming', 'fire', 'useHeld', 'ease'];
 const THROWS = ['frag', 'smoke', 'flash', 'molotov'];
 const SHOWS = ['draw', 'look'];
 const packShow = (s) => [index(SHOWS, s.act), r(s.t), r(s.len), (s.quick ? 1 : 0) + (s.empty ? 2 : 0)];
@@ -132,6 +132,7 @@ const S = {
   step: { id: 'id', x: 'pos', y: 'pos', how: 'how', r: 'r', beast: 'foe', floor: 'tile', bush: 'b', echo: 'b' },
   portal: { id: 'id', kind: 'way' },
   door: { id: 'id', x: 'pos', y: 'pos', echo: 'b' },
+  ease: { id: 'id', x: 'pos', y: 'pos', on: 'b' },
   reload: { id: 'id', gun: 'gun!', x: 'pos', y: 'pos', n: 'shells', dur: 'dur', empty: 'b', press: 'b' },
   round: { id: 'id', gun: 'gun!', x: 'pos', y: 'pos', back: 'b' },
   fly: { by: 'id', gun: 'gun!', x: 'pos', y: 'pos', z: 'z', d: 'dir', speed: 'speed', left: 'left', tier: 'tier', cal: 'text', quiet: 'b' },

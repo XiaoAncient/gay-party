@@ -6,6 +6,7 @@ import { furnish, homeBlock } from './fhome.js';
 import { ROOF_TOP } from './fray.js';
 import { Geo, WHITE, ring } from './fshape.js';
 import { PROP } from './fplants.js';
+import { alongX, doorFrame, isDoor } from './fdoor.js';
 import { LOOKS, belt, isBelt, machine, rockTop, table } from './fmine.js';
 import { MAIN_W, PARAPET, ROOMS, SHOPS, breaker, ceilAt, ceiling, container, curbs, entrance, floorTint, furnish1, grate, inPipe, lanes, manhole, onRoof, pipes, shellBlock, skyline, stairs, topTint, tracks, zoneDark } from './fcity.js';
 import { VAN, bagsTurned, crateLook, fenceLinks, rockLook, treeLook, wreckAt } from './fsolid.js';
@@ -131,10 +132,8 @@ const STYLE = {
 };
 const flatRoof = (s) => s >= 10 && s < 20;
 const [ROCK_STYLE, CAR_STYLE] = [6, 7];
-export function alongX(map, x, y) {
-  return isStructure(map.getBlock(x - 1, y)) || isStructure(map.getBlock(x + 1, y)) ? !(isStructure(map.getBlock(x, y - 1)) && isStructure(map.getBlock(x, y + 1))) : false;
-}
-const FULL = new Set([B.WALL, B.WINDOW, B.LOCKED, B.CAVE, B.BOARD, B.EXIT, B.ROOF, B.VOID, B.ENTRANCE]);
+export { alongX };
+const FULL = new Set([B.WALL, B.WINDOW, B.CAVE, B.BOARD, B.EXIT, B.ROOF, B.VOID, B.ENTRANCE]);
 const covers = (id, z0, z1) => FULL.has(id) && SOLIDS[id].parts.some((p) => p[0] <= z0 && p[1] >= z1);
 export function buildChunk(w, cx, cy, layer = 0) {
   const { map, roof } = w;
@@ -144,6 +143,7 @@ export function buildChunk(w, cx, cy, layer = 0) {
   const ground = new Geo(2048);
   const props = [];
   const put = (name, x, y, { yaw = 0, s = 1, h = s, tint = 1, sky = 1, z = 0 } = {}) => props.push([PROP[name], x, z, y, yaw, s, h, tint, sky]);
+  const doors = [];
   const city = Boolean(w.zoneGrid);
   const out = (x, y) => oob(map, x, y) || (city && !layer && x >= MAIN_W);
   const block = (x, y) => (out(x, y) ? B.NONE : map.getBlock(x, y));
@@ -189,6 +189,7 @@ export function buildChunk(w, cx, cy, layer = 0) {
       const id = map.getBlock(x, y);
       const f = map.getFloor(x, y);
       const indoor = inside(x, y);
+      if (isDoor(id)) doors.push([x, y]);
       if (layer) {
         roomCell(g, ground, w, x, y, id, f, indoor, flat, put, inside);
         continue;
@@ -216,7 +217,7 @@ export function buildChunk(w, cx, cy, layer = 0) {
   }
   if (city && !layer) skyline(g, cx, cy, CHUNK);
   if (w.home) furnish(g, w, (x, y) => Math.floor(x / CHUNK) === cx && Math.floor(y / CHUNK) === cy);
-  return { solid: g, ground, props };
+  return { solid: g, ground, props, doors };
 }
 function roomCell(g, ground, w, x, y, id, f, indoor, flat, put, inside) {
   const { map } = w;
@@ -429,7 +430,6 @@ function blockMesh(g, put, w, x, y, id, inside) {
     case B.BREAKER:
     case B.BREAKER_ON: return breaker(g, map, x, y, id, lit);
     case B.CAVE: return wall(0, WALL_H, ['rock', 'rock', null]);
-    case B.LOCKED: return wall(0, top, ['green', 'green', null]);
     case B.WINDOW: {
       wall(0, 1);
       wall(2, top, [st[0], st[1], null]);
@@ -447,24 +447,10 @@ function blockMesh(g, put, w, x, y, id, inside) {
       return;
     }
     case B.DOOR:
-    case B.DOOR_OPEN: {
+    case B.DOOR_OPEN:
+    case B.LOCKED:
       wall(DOOR_H, top, [st[0], st[1], null]);
-      g.set('fence', [0.95, 0.88, 0.8], 0.75);
-      for (const b of [-0.03, 0.9]) {
-        bar(-0.03, 0, b, 0.07, DOOR_H, b + 0.13);
-        bar(0.93, 0, b, 1.03, DOOR_H, b + 0.13);
-        bar(-0.03, DOOR_H - 0.07, b, 1.03, DOOR_H + 0.05, b + 0.13);
-      }
-      const shut = id === B.DOOR;
-      g.set('door', WHITE, shut ? 0.8 : 0.7);
-      const leaf = (a0, z0, b0, a1, z1, b1, e) => (shut ? bar(a0, z0, b0, a1, z1, b1, e) : bar(1 - b1 + 0.43 - 0.02, z0, a0, 1 - b0 + 0.43 - 0.02, z1, a1, e));
-      leaf(0.05, 0.01, 0.47, 0.95, DOOR_H - 0.04, 0.53, 0.006);
-      g.set('door', [0.8, 0.78, 0.75], 0.8);
-      for (const b of [0.455, 0.53]) for (const z of [0.12, 0.95, 1.82]) leaf(0.06, z, b, 0.94, z + 0.14, b + 0.015, 0.004);
-      g.set('gunmetal', [0.9, 0.8, 0.6]);
-      for (const b of [0.41, 0.545]) leaf(0.82, 1.02, b, 0.9, 1.05, b + 0.045, 0.008);
-      return;
-    }
+      return doorFrame(g, w, x, y, bar, Math.max(0.5, lit));
     case B.TREE: return tree(put, x, y);
     case B.BUSH:
       return put(h(37) < 0.55 ? 'bush0' : 'bush1', x + 0.5, y + 0.5, { yaw: h(36) * 6.28, s: 0.95 + h(38) * 0.2, h: 1.32 + h(39) * 0.14, tint: 0.8 + h(36) * 0.35 });

@@ -8,7 +8,7 @@ import { outsidePos, zoneOf } from '../../src/sim/zones.js';
 import { isNeedle } from '../../src/sim/stims.js';
 import { linesOf, lineText } from '../../src/data/voices.js';
 import { ENEMIES } from '../../src/data/enemies.js';
-import { DRAW, MOTOR, RELOAD, SAY, STEP } from './fdata.js';
+import { DOORS, DRAW, MOTOR, RELOAD, SAY, STEP } from './fdata.js';
 import { visitors } from './fcity.js';
 import { pressPlan } from './fhold.js';
 import { pressTime } from './fmodel.js';
@@ -833,8 +833,12 @@ export class Sfx {
     } else if (e.type === 'heard') this.through(e, w);
     else if (e.type === 'win') this.tone(440, 880, 0.6, 0.12);
     else if (e.type === 'door') {
+      this.file('m_ak_rel', { at, far: 30, vol: 0.35, rate: 0.6 });
       this.noise(0.2, 0.25, 600, { at, far: 30 });
       this.tone(210, 130, 0.22, 0.09, { at, far: 30, type: 'sawtooth' });
+      this.noise(0.09, 0.3, 240, { at, far: 30, when: 0.24 });
+    } else if (e.type === 'ease') {
+      if (e.me && e.on) this.noise(DOORS.hold, 0.02, 420, {});
     } else if (e.type === 'lose') this.tone(120, 40, 0.9, 0.5);
   }
   step(e) {

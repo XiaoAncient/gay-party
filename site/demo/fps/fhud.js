@@ -26,14 +26,14 @@ export const THROW_KEYS = [['frag', 'G', '手榴彈'], ['flash', 'V', '閃光彈
 const DIRS = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
 export function promptText(t) {
   if (!t) return '';
-  if (t.kind === 'door') return t.open ? 'F　關門' : 'F　開門';
+  if (t.kind === 'door') return t.open ? 'F　關門（按住：慢慢關，沒有聲音）' : 'F　開門（按住：慢慢開，沒有聲音）';
   if (t.kind === 'locked' && t.lock === SCHOOL.lock) return '先把這一段做完，門就會開';
-  if (t.kind === 'locked') return t.key ? `F　開鎖（${ITEMS[t.key].name}）` : `鎖住了：要「${lockKeyName(t.lock)}」`;
+  if (t.kind === 'locked') return t.key ? `F　開鎖（${ITEMS[t.key].name}；按住：慢慢開，沒有聲音）` : `鎖住了：要「${lockKeyName(t.lock)}」`;
   if (t.kind === 'generator') return t.started ? '發電機運轉中' : 'F　啟動發電機（很吵）';
   if (t.kind === 'container') return t.c.kind === 'stashbox' ? 'F　打開倉庫' : `F　搜索 ${containerName(t.c)}`;
   if (t.kind === 'breaker') return t.on ? '電閘拉下來了（下水道有電）' : '按住 F　拉電閘（3 秒，很大聲）';
   if (t.kind === 'portal' && t.locked) return t.key ? `F　打開人孔蓋下去（${ITEMS[t.key].name}，用掉）` : `人孔蓋鎖住了：要「${lockKeyName(t.portal.lock)}」`;
-  if (t.kind === 'portal') return `F　${t.portal.zone === 0 ? '進入' : ''}${t.portal.label}`;
+  if (t.kind === 'portal') return `F　${t.portal.zone === 0 ? '進入' : ''}${t.portal.label}${t.portal.kind === 'door' ? '（按住：慢慢開，沒有聲音）' : ''}`;
   if (t.kind === 'reloader') return 'F　裝彈台（用身上的火藥做子彈）';
   if (t.kind === 'trader') return 'F　和商人說話、交易';
   if (t.kind === 'bench') return 'F　工作檯（修理・改造・配件・做子彈・分解・升級）';
@@ -259,7 +259,7 @@ export class Hud {
       }));
     });
     const inside = p.extractT > 0 && !p.dead ? extractDefs(w).find((e) => e.id === p.extractId) : null;
-    const job = inside ? [`撤離中　${inside.name}`, p.extractT / EXTRACT_HOLD, 'out'] : p.using ? [`使用 ${ITEMS[p.using.id].name}`, p.using.t / p.using.total, ''] : w.raid?.pullId === p.id && w.raid.pull > 0 ? ['拉電閘', w.raid.pull / BREAKER.time, ''] : null;
+    const job = inside ? [`撤離中　${inside.name}`, p.extractT / EXTRACT_HOLD, 'out'] : p.using ? [`使用 ${ITEMS[p.using.id].name}`, p.using.t / p.using.total, ''] : w.raid?.pullId === p.id && w.raid.pull > 0 ? ['拉電閘', w.raid.pull / BREAKER.time, ''] : v.ease ? [v.ease.text, v.ease.k, ''] : null;
     show('job', job);
     if (job) {
       this.text('jobname', job[0]);

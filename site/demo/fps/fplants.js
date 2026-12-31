@@ -1,6 +1,7 @@
 
 import { Geo, LEAF, WHITE, norm, ring } from './fshape.js';
 import { ROCK } from './fsolid.js';
+import { DOOR_PROPS, doorGeo } from './fdoor.js';
 import { MATS } from './fshape.js';
 function rand(seed) {
   let s = seed * 7919 + 13;
@@ -248,12 +249,13 @@ export function buildProps(models) {
     barrel0: barrel('green', [1, 1, 1]),
     barrel1: barrel('rust', WHITE),
     crates: crates(models),
+    ...doorGeo(),
   };
   for (const [k, v] of Object.entries(p)) {
     v.fade = /^(grass|fern)/.test(k);
   }
   return p;
 }
-export const PROPS = ['fir0', 'fir1', 'fir2', 'pine0', 'oak0', 'oak1', 'bush0', 'bush1', 'grass0', 'grass1', 'grass2', 'fern', 'rock0', 'rock1', 'bags', 'barrel0', 'barrel1', 'crates'];
+export const PROPS = ['fir0', 'fir1', 'fir2', 'pine0', 'oak0', 'oak1', 'bush0', 'bush1', 'grass0', 'grass1', 'grass2', 'fern', 'rock0', 'rock1', 'bags', 'barrel0', 'barrel1', 'crates', ...DOOR_PROPS];
 export const PROP = Object.fromEntries(PROPS.map((n, i) => [n, i]));
 export { MATS };

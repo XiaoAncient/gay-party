@@ -2,11 +2,12 @@
 import { GameMap } from '../../src/sim/map.js';
 import { B, F } from '../../src/sim/tiles.js';
 import { addPlayer, addTarget, createWorld, removePlayer, spawnEnemy } from '../../src/sim/world.js';
+import { enterCombat } from '../../src/sim/ai.js';
 import { makeItem } from '../../src/sim/inventory.js';
 import { dumpLoadout, stashSlots } from '../../src/sim/profile.js';
 import { stashRoom } from '../../src/sim/stash.js';
 import { AMMO, ITEMS, WEAPONS } from '../../src/data/items.js';
-import { AWARE, FREE_KIT, SCHOOL } from './fdata.js';
+import { AWARE, DT, FREE_KIT, SCHOOL } from './fdata.js';
 import { partsOf } from './ftips.js';
 const W = 59;
 const H = 40;
@@ -105,6 +106,40 @@ const FIGHT = {
   red: ['紅色：被發現了！', '躲在沙包後面，用 [Q] [E] 探頭打，打頭最痛。打完一輪躲好按 [R] 換彈'],
   lost: ['他看不到你了，還在找', '他只知道你大概在哪裡。換個位置，從旁邊打他'],
 };
+const BRIEF = {
+  calm: ['先認識警戒弧線，還不會打起來', '跟著黃色箭頭轉過去看他。敵人看到你的時候，準星旁邊會出現弧線，指著他在的方向'],
+  white: ['1／3　白色：他看到一點影子', '弧線慢慢變滿，滿了就會被發現。這時候躲回去，弧線會慢慢消失'],
+  yellow: ['2／3　黃色：他起疑了', '他會走過來看。別開槍，蹲下躲到他看不到的地方，等弧線退掉'],
+  red: ['3／3　紅色：他發現你了！', '他會喊人、對你開槍。先躲到沙包後面，馬上就要開打了'],
+};
+export function briefing(w) {
+  let t = w.school?.brief;
+  if (!Number.isFinite(t)) return null;
+  for (const q of SCHOOL.brief) {
+    if (t < q[1]) return [...q, t];
+    t -= q[1];
+  }
+  return null;
+}
+function show(w, e) {
+  const s = w.school;
+  const now = briefing(w);
+  if (!now || !e || e.dead) {
+    s.brief = null;
+    s.briefed = true;
+    if (e) e.frozen = false;
+    return;
+  }
+  const { player: p } = w;
+  const [kind, len, from, to, t] = now;
+  const turn = Math.atan2(p.y - e.y, p.x - e.x) - e.angle;
+  Object.assign(e, { frozen: true, vx: 0, vy: 0, angle: e.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.08, awareness: from + (to - from) * Math.min(1, t / (len * 0.8)) });
+  if (kind === 'red' && e.state !== 'combat') {
+    e.targetId = p.id;
+    enterCombat(w, e, p);
+  }
+  s.brief += DT;
+}
 export const LESSONS = [
   { id: 'shoot', area: 'range', list: '打靶：右鍵瞄準、左鍵開槍', say: (w) => ['打中靶子', `[右鍵] 瞄準、[左鍵] 開槍。再打中 ${Math.max(0, SCHOOL.hits - w.school.hits)} 次`],
     done: (w) => w.school.hits >= SCHOOL.hits, at: ({ targets: [t] }) => ({ id: 'target', x: t.x, y: t.y, h: 1.4, r: 0.6 }) },
@@ -113,13 +148,13 @@ export const LESSONS = [
   { id: 'sneak', area: 'woods', list: '潛行：不要被發現，走到南邊的門', at: (w) => doorAt(w.map.getBlock(...AREAS.range.door) === B.DOOR ? AREAS.range : AREAS.woods),
     say(w) {
       const p = w.player;
-      if (p.x < 24) return ['門開了', '前面有一個人背對著你。走過去按 [F] 開門'];
+      if (p.x < 24) return ['門開了，慢慢開', '前面有一個人背對著你。按住 [F] 慢慢開門，沒有聲音；點一下 [F] 會馬上打開，但是附近的人聽得到'];
       const m = mood(foe(w));
       return m === 'calm' && (p.crouching || p.prone) ? ['慢慢走，別靠太近', '從樹叢南邊走過去。也可以繞到他背後，按 [3] 拿刀解決他'] : SNEAK[m] ?? SNEAK.calm;
     },
     done: (w) => ['dead', 'calm', 'white'].includes(mood(foe(w))) && (foe(w)?.dead || near(w.player, AREAS.woods.door, 4)) },
-  { id: 'fight', area: 'yard', list: '被發現了：躲在東西後面打倒他', at: (w) => (w.player.y < 20 ? doorAt(AREAS.woods) : null),
-    say: (w) => (w.player.y < 20 ? ['過去了！', '下一個躲不掉。按 [F] 開門，進去先蹲在沙包後面'] : FIGHT[mood(foe(w))] ?? FIGHT.calm),
+  { id: 'fight', area: 'yard', list: '被發現了：躲在東西後面打倒他', at: (w) => (w.player.y < 20 ? doorAt(AREAS.woods) : briefing(w) ? foeAt(foe(w)) : null),
+    say: (w) => (w.player.y < 20 ? ['過去了！', '下一個躲不掉。開門走進去，先看教練介紹'] : BRIEF[briefing(w)?.[0]] ?? FIGHT[mood(foe(w))] ?? FIGHT.calm),
     done: (w) => mood(foe(w)) === 'dead' },
   { id: 'loot', area: 'hut', list: '搜刮：三個箱子都搜一搜', at: (w) => (w.player.x > 33 && w.map.getBlock(...AREAS.yard.door) === B.DOOR ? doorAt(AREAS.yard) : nextBox(w)),
     say(w) {
@@ -137,6 +172,7 @@ export const LESSONS = [
     say: (w) => (w.player.extractT > 0 ? ['不要走出去', '站滿 8 秒，背包裡的東西就帶得回家'] : ['撤離點開了', '走進地上綠色的圈。真的地圖有好幾個，還有時間限制，看右上角']),
     done: (w) => Boolean(w.player.result?.extracted) },
 ];
+const foeAt = (e) => (e ? { id: 'foe', x: e.x, y: e.y, h: 1.9, r: 0.5 } : null);
 const doorAt = (a) => ({ id: `d${a.door}`, x: a.door[0] + 0.5, y: a.door[1] + 0.5, h: 2, r: 0.6 });
 function nextBox(w) {
   const p = w.player;
@@ -148,7 +184,7 @@ export const lessonOf = (w) => LESSONS[w.school.n] ?? null;
 const KIT = () => ({ ...JSON.parse(JSON.stringify(FREE_KIT)), inv: [{ id: FREE_KIT.weapons[0].ammoId, n: SCHOOL.ammo }] });
 export function buildSchool(seed) {
   const w = createWorld(seed, generateSchool(), { def: DEF, loadout: KIT() });
-  w.school = { n: 0, hits: 0, lastHit: -99, loaded: false, foe: null, boxes: [], opened: [], hurt: false, area: 'range', kit: KIT() };
+  w.school = { n: 0, hits: 0, lastHit: -99, loaded: false, foe: null, boxes: [], opened: [], hurt: false, brief: null, briefed: false, area: 'range', kit: KIT() };
   w.pals = [];
   w.targets = SCHOOL.targets.map(([x, y]) => addTarget(w, x, y, null));
   for (const c of w.containers) if (SCHOOL.loot[c.kind]) w.school.boxes.push(c.id);
@@ -209,6 +245,10 @@ export function teach(w) {
   }
   const e = foe(w);
   if (now.id === 'fight' && p.y > 20.5 && mood(e) === 'calm') Object.assign(e, { look: Math.atan2(p.y - e.y, p.x - e.x), lookT: 1 });
+  if (now.id === 'fight' && p.y > 20.5 && !s.briefed) {
+    s.brief ??= 0;
+    show(w, e);
+  }
   if (now.id === 'heal' && p.bleeding && !p.using && held(p, stops) < 1) {
     p.inv.push(makeItem(w, 'med_bandage', 1));
     w.out.push({ type: 'notice', to: p.id, text: '繃帶沒了：教練再給你一個' });
@@ -250,6 +290,7 @@ export function schoolAgain(w) {
   p.color = old.color;
   p.angle = p.pangle = a;
   w.player = p;
+  s.brief = null;
   s.n = Math.min(s.n, LESSONS.findIndex((q) => q.area === s.area));
   if (s.area === 'hut') fill(w);
   bring(w, s.area);
@@ -285,7 +326,7 @@ export function graduate(profile, w) {
 const make = (tag, cls, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 export class SchoolGuide {
   constructor(root, tip) {
-    Object.assign(this, { root, tip, context: null, current: -1, hiddenByUser: false, sig: '', line: '' });
+    Object.assign(this, { root, tip, context: null, current: -1, hiddenByUser: false, sig: '', line: '', step: '', at: 0 });
   }
   toggle() {
     this.hiddenByUser = !this.hiddenByUser;
@@ -314,7 +355,9 @@ export class SchoolGuide {
       }
     }
     const [title, text] = LESSONS[n].say(w);
-    if (`${title}|${text}` === this.line) return;
+    const step = `${n}${briefing(w)?.[0] ?? ''}`;
+    if (`${title}|${text}` === this.line || (step === this.step && w.time - this.at < SCHOOL.keep)) return;
+    Object.assign(this, { step, at: w.time });
     this.line = `${title}|${text}`;
     const say = make('div', 'say');
     say.append(...partsOf(text).map(([k, q]) => (k ? make('kbd', '', q) : q)));
