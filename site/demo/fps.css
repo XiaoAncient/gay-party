@@ -67,7 +67,7 @@ html, body { height: 100%; overflow: hidden; background: #0c0f10; color: #f0e8d0
 #watch .calm { color: #f3f0e2; }
 #watch .near { color: #ffcf3f; }
 #watch .seen { color: #ff3b24; }
-#subs { left: 50%; bottom: 13%; transform: translateX(-50%); width: min(90vw, 620px); text-align: center; white-space: pre-line; font-size: 17px; color: #ffe2a8; }
+#subs { left: 50%; bottom: max(13%, 92px); transform: translateX(-50%); width: min(90vw, 620px); text-align: center; white-space: pre-line; font-size: 17px; color: #ffe2a8; }
 #hint { left: 50%; top: 60%; transform: translateX(-50%); }
 #hint.low { top: 76%; }
 #life { left: 28px; bottom: 26px; width: 190px; }

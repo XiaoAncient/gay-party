@@ -1,7 +1,7 @@
 
 import { isNeedle } from '../../src/sim/stims.js';
 import { MATE, MED } from './fdata.js';
-import { HOLDS, drawArm, drawHand } from './fhand.js';
+import { HOLDS, bendOf, drawArm, drawHand, easeElbow } from './fhand.js';
 import { Geo, flatRing, ring } from './fshape.js';
 import { CAMERA, curve, key } from './fmodel.js';
 const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
@@ -34,9 +34,10 @@ export class Medic {
     Object.assign(this, { id: null, uid: null, t: 0, total: 1, stow: 0, k: 0 });
   }
   step(using, dt) {
-    const on = using && kindOf(using.id) ? using : null;
+    let on = using && kindOf(using.id) ? using : null;
+    if (on && this.k > 0 && this.id !== on.id) on = null;
     if (on) {
-      if (this.uid !== on.uid || this.id !== on.id || on.t < this.t - 0.6) Object.assign(this, { id: on.id, uid: on.uid, t: on.t, total: on.total, k: this.id === on.id ? this.k : 0 });
+      if (this.uid !== on.uid || this.id !== on.id || on.t < this.t - 0.6) Object.assign(this, { id: on.id, uid: on.uid, t: on.t, total: on.total, k: this.k });
       else this.t = Math.abs(on.t - this.t - dt) > 0.35 ? on.t : Math.max(this.t, Math.min(on.total, this.t + dt));
     }
     const [away, up, down] = isNeedle(this.id ?? '') ? MED.fast : MED.slow;
@@ -83,12 +84,13 @@ export class Scene {
     this.H[side] = H;
     drawHand(this.out, H, h, this.tint);
     const e = this.E[side];
-    drawArm(this.out, H.o, cam([e[0], e[1] - this.low * 0.6, e[2]]), CAMERA.u, this.tint);
+    const from = cam([e[0], e[1] - this.low * 0.6, e[2]]);
+    drawArm(this.out, H.o, this.mate ? from : easeElbow(H, from), CAMERA.u, this.tint);
   }
   blood(side, k = 1) {
     this.out.add('med.blood', this.H[side], this.tint * k);
   }
-  bar(side, p, axis, R, h, reach = 0.06, depth = BAR + R) {
+  bar(side, p, axis, R, h, reach = 0.06, depth = BAR + R, slack = h === HOLDS.press ? 90 : 14) {
     const u = unit(axis);
     let o = p;
     let f;
@@ -98,7 +100,25 @@ export class Scene {
       r = side === 'R' ? cross(u, f) : cross(f, u);
       o = add(add(p, r, depth), f, -reach);
     }
+    const f0 = f;
+    for (let i = 0; i < 2; i++) {
+      const [, lean] = bendOf({ r, u, f: f0 }, add(o, this.E[side], -1));
+      const over = (Math.sign(lean) * Math.min(slack, Math.max(0, Math.abs(lean) - 14)) * Math.PI) / 180;
+      f = unit(add(f0.map((v) => v * Math.cos(over)), u, Math.sin(over)));
+      o = add(add(p, r, depth), f, -reach);
+    }
     this.hand(side, o, f, r, h);
+  }
+  pinch(side, p, back) {
+    let o = p;
+    let f;
+    let r;
+    for (let i = 0; i < 3; i++) {
+      f = unit(add(o, this.E[side], -1));
+      r = flat(back, f);
+      o = add(add(p, r, 0.026), f, -0.106);
+    }
+    this.hand(side, o, f, r, HOLDS.press);
   }
   palm(side, p, h) {
     let o = p;
@@ -155,7 +175,7 @@ const ACTS = {
   },
   splint(S, b) {
     const A = S.forearm(b);
-    const on = step(0.02, 0.26, b);
+    const on = step(0.02, 0.2, b);
     const off = mix([0.3, -0.22, -0.06], [0, 0, 0], on);
     const d = 0.18;
     for (const s of [0.55, -2.2]) {
@@ -172,7 +192,8 @@ const ACTS = {
     knot(q2, 0.25);
     if (b < 0.3) {
       const { p, n } = A.on(d, 0.55, 0.012);
-      S.bar('R', add(add(p, off), n, 0.004), A.f, 0.012, HOLDS.melee);
+      const back = step(0.21, 0.3, b);
+      S.bar('R', add(add(add(p, off), n, 0.004), [0.24, -0.34, -0.12], back), A.f, 0.012, HOLDS.melee);
     } else {
       const swap = step(0.6, 0.68, b);
       S.winding(A, 'strapRoll', 0.11 + 0.14 * swap, q1 + q2, 1 - step(0.27, 0.34, b) + step(0.94, 1, b), 'strap');
@@ -201,7 +222,7 @@ const ACTS = {
     const i = Math.min(take.length - 1, Math.floor((b - 0.27) / span));
     const q = (b - 0.27 - span * i) / span;
     if (i >= 0 && q > 0.16 && q < 0.99) S.part(take[i], p, add([-0.4, -0.5, -0.55], [0, 0, 0]), [0, 1, 0]);
-    S.bar('R', p, [-0.35, 0.72, 0.5], 0.006, HOLDS.press, 0.106, 0.026);
+    S.pinch('R', p, [0.35, 1, -0.35]);
   },
   stitch(S, b) {
     const A = S.forearm(b);
@@ -245,7 +266,7 @@ const ACTS = {
     S.bar('L', add(p, axis, -0.018 - 0.02 * up), axis, 0.0245, HOLDS.mag);
     if (b < 0.34) {
       const q = curve([[0, [0.24, -0.36, 0.26]], [0.1, add(p, [0.012, 0.074, -0.012])], [0.14, add(p, [0.012, 0.074, -0.012])], [0.2, add(p, [0.02, 0.1, -0.03])], [0.34, [0.26, -0.38, 0.24]]], b);
-      S.bar('R', q, [-0.5, 0.62, 0.4], 0.006, HOLDS.press, 0.106, 0.026);
+      S.pinch('R', q, [0.6, 0.9, -0.5]);
     }
   },
   inject(S, b, { needle }) {
@@ -265,17 +286,18 @@ const ACTS = {
     const r = cross(u, f);
     const loc = (x, y, z) => add(add(add(o, r, x), u, y), f, z);
     S.part(on, o, f, u);
-    S.bar('L', loc(-0.105, -0.02, 0.004), add(u, r, 0.15), 0.011, HOLDS.mag);
+    S.bar('L', loc(-0.105, -0.02, 0.004), add(u, r, 0.15), 0.011, HOLDS.mag, 0.06, BAR + 0.011, 34);
     const front = on === 'helmet' ? -0.092 : -0.017;
-    const put = step(0.05, 0.24, b);
-    if (put < 1) {
+    const put = step(0.03, 0.17, b);
+    if (b < 0.25) {
       const p = add(loc(0.01, 0.01, front - 0.004), mix([0.2, -0.24, -0.08], [0, 0, 0], put));
       S.part(patch, p, f, u);
-      return S.bar('R', add(p, r, 0.045), [-0.3, 0.75, 0.4], 0.005, HOLDS.press, 0.106, 0.026);
+      p.splice(0, 3, ...add(p, [0.24, -0.34, -0.12], step(0.18, 0.25, b)));
+      return S.pinch('R', add(p, r, 0.045), [0.6, 0.5, -0.8]);
     }
     S.part(patch, loc(0.01, 0.01, front - 0.004), f, u);
-    const t = Math.max(0, Math.min(1, (b - 0.32) / 0.62));
-    const away = 1 - step(0.24, 0.32, b) + step(0.95, 1, b);
+    const t = Math.max(0, Math.min(1, (b - 0.33) / 0.61));
+    const away = 1 - step(0.25, 0.33, b) + step(0.95, 1, b);
     const spots = [[-0.02, 0.036], [0.042, 0.036], [0.042, -0.018], [-0.02, -0.018]];
     const i = Math.min(3, Math.floor(t * 4));
     const q = t * 4 - i;

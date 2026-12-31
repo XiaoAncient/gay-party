@@ -70,7 +70,7 @@ export function mixHold(A, B, k) {
   const r0 = lerp(A.r, B.r, k);
   const r = unit(add(r0, f, -dot(r0, f)));
   const c = cross(f, r);
-  return { f, r, u: dot(c, A.u) < 0 ? c.map((v) => -v) : c, v: lerp(A.v, B.v, k), at: lerp(A.at, B.at, k) };
+  return { f, r, u: dot(cross(A.f, A.r), A.u) < 0 ? c.map((v) => -v) : c, v: lerp(A.v, B.v, k), at: lerp(A.at, B.at, k) };
 }
 export function handFrame(M, p, h) {
   const turn = (d) => M.r.map((v, i) => v * d[0] + M.u[i] * d[1] + M.f[i] * d[2]);
@@ -107,6 +107,29 @@ export function drawHand(out, H, h, tint = 1) {
     o = add(o, f, len);
   });
 }
+export const REACH = { flex: [[-34, -50], [34, 50]], side: [[-10, -20], [20, 32]] };
+export function bendOf(H, arm) {
+  const a = unit(arm);
+  const [r, u, f] = [H.r, H.u, H.f].map((v) => dot(a, unit(v)));
+  return [Math.atan2(r, f) / RAD, Math.asin(Math.max(-1, Math.min(1, u))) / RAD];
+}
+const soft = (v, [lo, hi]) => {
+  const [from, to] = v < 0 ? lo : hi;
+  const [over, room] = [Math.abs(v) - Math.abs(from), Math.abs(to) - Math.abs(from)];
+  return over <= 0 ? v : Math.sign(v) * (Math.abs(from) + room * (1 - Math.exp(-over / room)));
+};
+export function easeElbow(H, elbow) {
+  const arm = H.o.map((v, i) => v - elbow[i]);
+  const was = bendOf(H, arm);
+  const now = [soft(was[0], REACH.flex), soft(was[1], REACH.side)];
+  if (now[0] === was[0] && now[1] === was[1]) return lowElbow(elbow);
+  const [a, b] = now.map((v) => v * RAD);
+  const [r, u, f] = [H.r, H.u, H.f].map(unit);
+  const n = Math.hypot(...arm);
+  return lowElbow(H.o.map((v, i) => v - n * (Math.cos(b) * (Math.cos(a) * f[i] + Math.sin(a) * r[i]) + Math.sin(b) * u[i])));
+}
+const TOP = -0.12;
+const lowElbow = ([x, y, z]) => [x, y <= TOP ? y : TOP + 0.04 * (1 - Math.exp((TOP - y) / 0.04)), z];
 const ARM = 0.42;
 export function drawArm(out, W, elbow, up, tint = 1) {
   const d = W.map((v, i) => v - elbow[i]);

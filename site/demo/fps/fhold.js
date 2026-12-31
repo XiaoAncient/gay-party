@@ -19,7 +19,7 @@ export const raiseAct = (item) => {
   const act = drawOf(item.id)[1];
   return act.startsWith('press') && !(item.it?.mag > 0) ? 'tap' : act;
 };
-export const inHurry = (p, fire) => Boolean(p.aiming || p.reloadT > 0 || p.swing || fire);
+export const inHurry = (p, fire) => Boolean(p.aiming || p.reloadT > 0 || p.swing || p.using || fire);
 const lenOf = (item, act) => (!act ? 0 : item.kind === 'gun' ? DRAW.act[act] : DRAW.melee[item.id][act === 'look' ? 1 : 0]);
 export class Hands {
   constructor() {
@@ -29,13 +29,20 @@ export class Hands {
     this.away = 0;
     this.draw = null;
     this.seen = new Set();
+    this.cutSwing = null;
   }
   of(p, item, dt, left, fix = {}) {
     const cw = gunOf(p);
     if (!cw || item?.kind !== 'gun') {
-      this.shells = { ...this.shells, k: 0, on: false };
-      this.undo = null;
-      return NOTHING;
+      if (this.shown?.kind !== 'gun' || !(this.undo || this.shells.k > 0)) {
+        this.shells = { ...this.shells, k: 0, on: false };
+        this.undo = null;
+        return NOTHING;
+      }
+      this.shells = feedStep(this.shells, false, this.shells.u, this.shells.first, false, dt);
+      const reload = this.back(dt);
+      const { mag } = this.shown.it;
+      return { ...NOTHING, reload, feed: { ...this.shells }, loaded: mag > 0, rounds: mag, slide: WEAPONS[this.shown.id].type === 'pistol' && mag <= 0 ? 1.28 : 0 };
     }
     const { id } = item;
     const { type, rpm } = cw.def;
@@ -48,15 +55,12 @@ export class Hands {
     const u = RELOAD.string.includes(id) ? Math.max(0, gone / p.reloadDur) : (gone - lead) / per - n;
     this.shells = one ? feedStep(this.shells, busy, u, n === 0, p.fireCd > 0, dt, RELOAD.string.includes(id) ? (v) => cw.inst.mag <= 0 && bowHolds(v) : undefined) : { ...this.shells, k: 0, on: false };
     if (one && busy) Object.assign(this.shells, { n, base: cw.inst.mag, of: cw.inst });
+    this.shells.lead = lead / per;
     const s = this.shells;
     const rounds = cw.inst.mag + (s.k > 0 && s.of === cw.inst && s.base === cw.inst.mag ? s.n + (s.u > 0.94 ? 1 : 0) : 0);
     let reload = !one && busy ? { u: Math.max(0, gone / p.reloadDur), empty: p.reloadEmpty, k: 1, it: item.it, press: p.press ? pressPlan(id, p.feedN) : null, cal: cw.def.caliber } : null;
     if (reload) this.undo = reload.u < 0.94 ? reload : null;
-    else if (this.undo) {
-      this.undo = { ...this.undo, k: this.undo.k - dt / 0.22 };
-      if (this.undo.k <= 0) this.undo = null;
-      else reload = this.undo;
-    }
+    else reload = this.back(dt);
     const since = 60 / rpm - p.fireCd - left;
     const shot = p.fired === cw.inst.uid && p.fireCd > 0;
     let cycle = handCycled(id) && shot ? Math.max(0, since / (60 / rpm)) : null;
@@ -66,7 +70,22 @@ export class Hands {
     }
     if (fix.cycle !== undefined) cycle = fix.cycle;
     const slide = cycle !== null || one ? 0 : type === 'pistol' && cw.inst.mag <= 0 ? 1.28 : shot ? Math.max(0, 1 - since / 0.06) : 0;
-    return { reload, feed: { ...this.shells, lead: lead / per }, cycle, slide, loaded: cw.inst.mag > 0, rounds };
+    return { reload, feed: { ...this.shells }, cycle, slide, loaded: cw.inst.mag > 0, rounds };
+  }
+  back(dt) {
+    if (!this.undo) return null;
+    this.undo = { ...this.undo, k: this.undo.k - dt / 0.22 };
+    if (this.undo.k <= 0) this.undo = null;
+    return this.undo;
+  }
+  swing(p, dt, left) {
+    if (this.shown?.kind !== 'melee') return (this.cutSwing = null);
+    if (p.swing?.def) {
+      const { windup, recover } = p.swing.def;
+      return (this.cutSwing = { t: Math.max(0, p.swing.t - left), windup, recover });
+    }
+    const c = this.cutSwing;
+    return (this.cutSwing = c && c.t + dt < c.windup + c.recover ? { ...c, t: c.t + dt } : null);
   }
   swap(item, dt) {
     const same = this.shown?.it === item?.it;
@@ -78,6 +97,8 @@ export class Hands {
       if (this.away >= 1) {
         this.shown = item;
         this.away = 0;
+        this.undo = null;
+        this.shells = { ...this.shells, k: 0, on: false, drop: false };
       }
     }
     return { shown: this.shown, down: this.away * this.away * (3 - 2 * this.away) };
@@ -134,7 +155,7 @@ export class Hands {
   }
   reset() {
     this.seen.clear();
-    this.draw = this.shown = this.undo = null;
+    this.draw = this.shown = this.undo = this.cutSwing = null;
     this.want = false;
     this.away = 0;
   }

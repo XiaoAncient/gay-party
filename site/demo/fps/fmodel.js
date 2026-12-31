@@ -1,8 +1,8 @@
 
 import { WEAPONS } from '../../src/data/items.js';
 import { GUNS, shapeOf } from './fspec.js';
-import { DRAW, GUNPLAY, PRESS } from './fdata.js';
-import { between, mixHold, handFrame, drawHand, drawArm } from './fhand.js';
+import { DRAW, GUNPLAY, PRESS, TOSS } from './fdata.js';
+import { between, mixHold, handFrame, drawHand, easeElbow, drawArm } from './fhand.js';
 import { GLOW, HANG } from './fblades.js';
 import { trickPose } from './ftricks.js';
 import { BITS } from './fknives.js';
@@ -530,7 +530,8 @@ export function drawViewGun(out, id, v, tint = 1) {
       }
     }
   }
-  const a = v.aim * v.aim * (3 - 2 * v.aim);
+  const ready = v.raise && v.raise.a < 1 ? v.raise.a * v.raise.a * (3 - 2 * v.raise.a) : 1;
+  const a = v.aim * v.aim * (3 - 2 * v.aim) * ready;
   const hip = pistol ? [0.12, -0.15, 0.46] : [0.135, -0.2, 0.4];
   const ads = [0, -S.sight - S.drop, S.ads];
   let M = sway(v, a, hip.map((q, i) => q + (ads[i] - q) * a - (i === 2 ? tuck : 0)), { tilt, lift, nudge, turn, yaw });
@@ -602,7 +603,7 @@ export function drawViewGun(out, id, v, tint = 1) {
     const f = unit(HR.f.map((n, i) => n * 0.8 + d[i] * 0.42));
     elbow = mix(elbow, HR.o.map((n, i) => n - f[i] * 0.44), 1 - act.on, act.on);
   }
-  drawArm(out, HR.o, elbow, CAMERA.u, tint);
+  drawArm(out, HR.o, easeElbow(HR, elbow), CAMERA.u, tint);
   const feeding = v.feed?.k > 0 && g.bores;
   const hole = feeding && chamber(g, M, open, v.feed);
   const PINCH = [0.004, 0.036 * (g.shell === 'grenade' ? 0.6 : 1), 0.012];
@@ -622,7 +623,7 @@ export function drawViewGun(out, id, v, tint = 1) {
     out.add(`load.${g.shell}`, take && i === 0 ? { ...J, o: at(J, 0, 0, -0.06 * take.out * v.raise.w) } : J, tint);
   }
   if (g.drum) for (let i = 0; i < Math.min(6, v.rounds ?? 6); i++) out.add('load.round', bore(g, M, open, i, turns), tint);
-  if (v.toss) tossHand(out, v.toss, tint);
+  if (tossing(v) >= 1) tossHand(out, v.toss, tint);
   else {
     let L = between(...hold);
     if (loosen > 0) L = mixHold(L, between(rest, rest, 0), loosen);
@@ -634,8 +635,13 @@ export function drawViewGun(out, id, v, tint = 1) {
       HL = mixFrame(HL, handFrame(joint(CAMERA, -0.3, -0.5, 0.42), ZERO, P), act.off);
       L = mixHold(L, P, act.off);
     }
+    if (v.toss) {
+      const q = tossPose(out, v.toss, tint);
+      HL = mixFrame(HL, q.H, v.toss.k);
+      L = mixHold(L, q.L, v.toss.k);
+    }
     drawHand(out, HL, L, tint);
-    drawArm(out, HL.o, ELBOW.left, CAMERA.u, tint);
+    drawArm(out, HL.o, easeElbow(HL, ELBOW.left), CAMERA.u, tint);
     if (shell) {
       const J = joint(M, ...fore.map((n, i) => n + PINCH[i]), -dip * 0.9);
       out.add(`load.${g.shell ?? 'shell'}`, hole ? mixFrame(J, hole.J, hole.w * (v.feed.drop ? v.feed.k ** 3 : 1)) : J, tint);
@@ -666,7 +672,8 @@ function sway(v, a, pos, { tilt = 0, lift = 0, nudge = 0, turn = 0, yaw = 0 } = 
   const runs = v.run * v.run * (3 - 2 * v.run);
   if (v.raise && v.raise.a < 1) {
     const { pos: d, rot } = raisePose(v.raise.kind, v.raise.a);
-    const B = sway({ ...v, raise: null }, a, pos.map((n, i) => n + d[i] * (1 - a)), { tilt, lift, nudge, turn, yaw });
+    const under = key([[0, 0.26], [0.3, 0]], v.raise.a);
+    const B = sway({ ...v, raise: null }, a, pos.map((n, i) => n + d[i] * (1 - a) - (i === 1 ? under : 0)), { tilt, lift, nudge, turn, yaw });
     return joint(B, 0, 0, 0, ...rot.map((n) => n * (1 - a)));
   }
   return joint(
@@ -680,15 +687,24 @@ function sway(v, a, pos, { tilt = 0, lift = 0, nudge = 0, turn = 0, yaw = 0 } = 
   );
 }
 export const TOSS_AT = 0.45;
+export function tossAt({ t, kind }) {
+  if (t >= TOSS.time + TOSS.back) return null;
+  return { u: Math.min(1, 0.25 + (t / TOSS.time) * 0.75), kind, k: key([[0, 0], [TOSS.grab, 1], [TOSS.time, 1], [TOSS.time + TOSS.back, 0]], t) };
+}
 export const drawToss = (out, t) => tossHand(out, t, 1);
-function tossHand(out, { u, kind }, tint) {
+function tossHand(out, t, tint) {
+  const { H, L } = tossPose(out, t, tint);
+  drawHand(out, H, L, tint);
+  drawArm(out, H.o, easeElbow(H, ELBOW.left), CAMERA.u, tint);
+}
+const tossing = (v) => (v.toss ? v.toss.k ?? 1 : 0);
+function tossPose(out, { u, kind }, tint) {
   const p = curve([[0, [-0.2, -0.42, 0.24]], [0.22, [-0.24, -0.1, 0.2]], [0.45, [-0.13, 0.03, 0.46]], [0.62, [-0.02, -0.12, 0.52]], [1, [-0.08, -0.5, 0.36]]], u);
   const M = joint(CAMERA, ...p, key([[0, 0.2], [0.22, 1.15], [0.45, 0.25], [0.7, -0.6], [1, -0.9]], u), 0.2, 0.25);
   const L = between('shell', 'open', key([[0.4, 0], [0.5, 1]], u));
   const H = handFrame(M, [0, 0, 0], L);
-  drawHand(out, H, L, tint);
-  drawArm(out, H.o, ELBOW.left, CAMERA.u, tint);
   if (u < TOSS_AT) out.add(`throw.${kind}`, joint(M, 0.004, 0.03, 0.01), tint);
+  return { H, L };
 }
 const PIVOT = 0.028;
 const WRIST = { free: 22, max: 42 };
@@ -741,23 +757,29 @@ export function drawViewMelee(out, id, v, swing = null, tint = 1) {
   const EL = curve([[0, KNIFE_ELBOW.left], [0.28, [0.02, -0.46, 0.12]], [0.42, [-0.14, -0.36, 0.02]], [1, KNIFE_ELBOW.left]], W);
   const act = v.raise?.act;
   const T = trickPose(id, act, v.raise?.b ?? 0, v.raise?.w ?? 0);
+  const now = (list) => mix(curve(list, W), list[0][1], 1 - v.lower, v.lower);
   const place = (q) => {
-    const B = sway(v, 0, curve(path, W).map((n, i) => n + q.hand[i]));
-    const M = easeWrist(joint(B, 0, 0, 0, ...curve(turn, W).map((n, i) => n + q.hand[3 + i])), between('melee', 'loose', q.open), E);
+    const B = sway(v, 0, now(path).map((n, i) => n + q.hand[i]));
+    const M = easeWrist(joint(B, 0, 0, 0, ...now(turn).map((n, i) => n + q.hand[3 + i])), between('melee', 'loose', q.open), E);
     return { M, K: spun(M, q, own) };
   };
   const { M, K } = place(T);
   const R = between('melee', 'loose', T.open);
   const HR = handFrame(M, [0, 0, 0], R);
   drawHand(out, HR, R, tint);
-  drawArm(out, HR.o, E, CAMERA.u, tint);
-  if (v.toss) tossHand(out, v.toss, tint);
+  drawArm(out, HR.o, easeElbow(HR, E), CAMERA.u, tint);
+  if (tossing(v) >= 1 || (v.toss && !own?.two && !heavy)) tossHand(out, v.toss, tint);
   else if (own?.two) {
     const ML = mirror(M);
-    const RL = { ...R, r: flipX(R.r), u: flipX(R.u), f: flipX(R.f) };
-    const HL = handFrame(ML, [0, 0, 0], RL);
+    let RL = { ...R, r: flipX(R.r), u: flipX(R.u), f: flipX(R.f) };
+    let HL = handFrame(ML, [0, 0, 0], RL);
+    if (v.toss) {
+      const q = tossPose(out, v.toss, tint);
+      HL = mixFrame(HL, q.H, v.toss.k);
+      RL = mixHold(RL, q.L, v.toss.k);
+    }
     drawHand(out, HL, RL, tint);
-    drawArm(out, HL.o, flipX(E), CAMERA.u, tint);
+    drawArm(out, HL.o, easeElbow(HL, flipX(E)), CAMERA.u, tint);
     out.add(`melee.${id}`, mirror(K), tint);
   } else if (heavy) {
     const j = (v.raise ? joins(false, v.raise.a) : 1) * T.left;
@@ -770,8 +792,13 @@ export function drawViewMelee(out, id, v, swing = null, tint = 1) {
       HL = mixFrame(HL, handFrame(under, [0, 0, 0], P), q);
       L = mixHold(L, P, q);
     }
+    if (v.toss) {
+      const q = tossPose(out, v.toss, tint);
+      HL = mixFrame(HL, q.H, v.toss.k);
+      L = mixHold(L, q.L, v.toss.k);
+    }
     drawHand(out, HL, L, tint);
-    drawArm(out, HL.o, EL, CAMERA.u, tint);
+    drawArm(out, HL.o, easeElbow(HL, EL), CAMERA.u, tint);
   }
   out.add(`melee.${id}`, K, tint);
   const joints = [];
