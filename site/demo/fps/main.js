@@ -675,7 +675,7 @@ async function openOnline() {
     chaseCam = net.chaseCam;
     $('leave').textContent = '自己出發';
     $('zombiego').textContent = '自己玩殭屍模式';
-    $('zombienote').textContent += '要和朋友一起玩（最多 4 個人），在下面的房間按「殭屍模式」。';
+    $('zombienote').textContent += '要和朋友一起玩（最多 4 個人），在「和朋友一起玩」的房間裡按「殭屍模式」。';
     $('netkeys').hidden = false;
     $('roominfo').hidden = !ROOMS;
     online = net.setup($('netbox'), {

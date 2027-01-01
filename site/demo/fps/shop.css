@@ -94,8 +94,9 @@
 .read-table .read-bad { color: #f0c4b4; background: #5c3228; }
 
 /* 出發 */
-.deploy-panel { display: grid; grid-template-columns: auto minmax(0, 30em); gap: 0.4em 1.6em; padding: 1.4em 1.6em 1.6em; background: #4c5145; border: 4px solid var(--ink); border-radius: 3px; }
-.deploy-panel #chart { grid-row: 1 / span 9; }
+/* 最後一列用 1fr：地圖比較高的時候，多的高度都給它，不會把字撐開。視窗太小裝不下就捲 */
+.deploy-panel { display: grid; grid-template-columns: auto minmax(0, 30em); grid-template-rows: repeat(11, auto) 1fr; gap: 0.4em 1.6em; max-height: 94vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--gold) #2c2f27; padding: 1.4em 1.6em 1.6em; background: #4c5145; border: 4px solid var(--ink); border-radius: 3px; }
+.deploy-panel #chart { grid-row: 1 / span 12; }
 .deploy-panel canvas { display: block; width: min(52vh, 38vw); height: min(52vh, 38vw); background: #3a4a2e; border: 4px solid var(--ink); }
 #places { display: flex; flex-wrap: wrap; gap: 6px; }
 #deploy #places button { color: #f0e8d0; background: #363a32; font-size: 1.2em; padding: 0.35em 1em; }
@@ -108,6 +109,13 @@
 #deploy .go { padding: 0.55em 2.6em; font-size: 1.15em; }
 #deploy .no { color: #f0e8d0; background: #363a32; }
 #deploy .no:hover:enabled, #deploy #places button:hover:enabled { color: var(--ink); }
+
+/* 「和朋友一起玩」：螢幕夠寬就自己一欄，不用捲就看得到 */
+.deploy-panel #netbox { grid-column: 2; grid-row: 12; }
+@media (min-width: 1200px) {
+  .deploy-panel:has(#netbox:not([hidden])) { grid-template-columns: auto minmax(0, 30em) minmax(0, 32em); }
+  .deploy-panel #netbox { grid-column: 3; grid-row: 1 / span 12; margin-top: 0; padding: 0 0 0 1.6em; border-top: 0; border-left: 3px solid var(--ink); }
+}
 
 #pass { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #pass[hidden] { display: none; }
