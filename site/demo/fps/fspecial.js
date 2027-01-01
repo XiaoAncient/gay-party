@@ -7,18 +7,18 @@ const BLOOD = [0.42, 0.045, 0.035];
 const ACID = [0.55, 1.5, 0.22];
 const cloth = (c) => ['cloth', c];
 const BASIS = { o: [0, 0, 0], r: [1.02, 0, 0], u: [0, 1.085, 0], f: [0, 0, 1] };
-const strip = (g, a, b, r, flat = 0.4) => g.loft([0, 0.35, 0.75, 1].map((t) => ring(0, 0, 0, r * (1 - 0.75 * t * t), r * flat * (1 - 0.6 * t), 2.2, 7).map(([x, z]) => [a[0] + (b[0] - a[0]) * t + x, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t + z])));
-const strap = (g, y, a, b, h, z = 0, n = 20) => g.loft([[0, 0.985], [h * 0.12, 1.02], [h * 0.88, 1.02], [h, 0.985]].map(([d, k]) => flatRing(0, y + d, z, a * k, b * k, 2.5, n)));
-const cuffZ = (g, z, r, h) => g.loft([[0, 0.96], [h * 0.1, 1.06], [h * 0.9, 1.05], [h, 0.94]].map(([d, k]) => ring(0, 0, z + d, r * k, r * k, 2.2, 14)));
-const cuffY = (g, y, a, b, h) => g.loft([[0, 0.96], [-h * 0.1, 1.06], [-h * 0.9, 1.05], [-h, 0.94]].map(([d, k]) => flatRing(0, y + d, -0.004, a * k, b * k, 2.3, 14)));
-const rags = (g, c, { y, a, b, n = 9, l = 0.09, w = 0.03, flare = 1.06 }) => {
+export const strip = (g, a, b, r, flat = 0.4) => g.loft([0, 0.35, 0.75, 1].map((t) => ring(0, 0, 0, r * (1 - 0.75 * t * t), r * flat * (1 - 0.6 * t), 2.2, 7).map(([x, z]) => [a[0] + (b[0] - a[0]) * t + x, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t + z])));
+export const strap = (g, y, a, b, h, z = 0, n = 20) => g.loft([[0, 0.985], [h * 0.12, 1.02], [h * 0.88, 1.02], [h, 0.985]].map(([d, k]) => flatRing(0, y + d, z, a * k, b * k, 2.5, n)));
+export const cuffZ = (g, z, r, h) => g.loft([[0, 0.96], [h * 0.1, 1.06], [h * 0.9, 1.05], [h, 0.94]].map(([d, k]) => ring(0, 0, z + d, r * k, r * k, 2.2, 14)));
+export const cuffY = (g, y, a, b, h) => g.loft([[0, 0.96], [-h * 0.1, 1.06], [-h * 0.9, 1.05], [-h, 0.94]].map(([d, k]) => flatRing(0, y + d, -0.004, a * k, b * k, 2.3, 14)));
+export const rags = (g, c, { y, a, b, n = 9, l = 0.09, w = 0.03, flare = 1.06 }) => {
   g.set(...c);
   for (let i = 0; i < n; i++) {
     const t = (i / n) * Math.PI * 2;
     strip(g, [Math.cos(t) * a, y, Math.sin(t) * b], [Math.cos(t) * a * flare, y - l * (0.6 + 0.25 * (i % 3)), Math.sin(t) * b * flare], w, 0.25);
   }
 };
-const scaleAll = (g, k) => {
+export const scaleAll = (g, k) => {
   for (let i = 0; i < g.n; i++) for (let a = 0; a < 3; a++) g.f[i * 8 + a] *= k[a];
 };
 function bloaterTorso(o) {
@@ -176,7 +176,7 @@ function screamerKit({ torso, head, thigh, shin, upper, lower, open }, o) {
   scaleAll(open, [0.86, 0.86, 1.25]);
   claws(open, 0.05, 0.02);
 }
-function tankTorso(o) {
+export function tankTorso(o) {
   const g = new Geo(8000);
   g.M = BASIS;
   g.set('skin', o.skin);
@@ -200,7 +200,7 @@ function tankTorso(o) {
   g.loft([-1, -0.5, 0, 0.5, 1].map((t) => ring(0, 0, 0, 0.016 * (1.1 - t * t), 0.01, 2, 7).map(([u, v]) => [0.07 + t * 0.07 + u, 0.3 + t * 0.15, 0.198 + 0.012 * (1 - t * t) + v])));
   return g;
 }
-function tankKit({ torso, head, thigh, shin, upper, lower, open }, o) {
+export function tankKit({ torso, head, thigh, shin, upper, lower, open }, o) {
   for (const [g, a, k] of [[thigh, 1, 1.32], [shin, 1, 1.28], [upper, 2, 1.7], [lower, 2, 1.85]]) fatten(g, k, a);
   for (const g of [upper]) {
     g.set('skin', mul(o.skin, 1.04));
@@ -456,6 +456,9 @@ export const SPECIAL_CLAW = {
 };
 export function actOf(w, e) {
   const { spitW, hook, grabW, leapS } = e;
+  if (e.otSkill) return ['present', e.otSkill.t];
+  if (e.slamW) return [e.type === 'mistmother' ? 'howl' : 'stomp', e.slamW.t];
+  if (w.time - (e.castAt ?? -9) < 1.1) return ['cast', w.time - e.castAt];
   if (spitW) return ['spit', spitW.t];
   if (hook) return [{ windup: 'aim', fly: 'throw', pull: 'pull' }[hook.phase], hook.t];
   if (grabW) return ['reach', grabW.t];

@@ -8,6 +8,9 @@ export function legArrive() {
 export function addStack() {
   throw new Error('網頁版沒有 addStack');
 }
+export function giveItem() {
+  throw new Error('網頁版沒有 giveItem');
+}
 export function newRun() {
   throw new Error('網頁版沒有 newRun');
 }

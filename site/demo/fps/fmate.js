@@ -134,13 +134,15 @@ export function carry(B, G, kind, k, lie = 0) {
 export function loadWork(act, low = 0) {
   const { id, it } = act.item;
   const info = {};
+  const two = Boolean(gunModel(id).pair);
+  if (two && act.stow) act = { ...act, raise: { act: null, b: 0, w: 1, len: 0.1, ...act.raise, kind: act.holster, a: Math.max(0, stowOf(act).k) } };
   const pose = (out) => {
     const v = drawViewGun(out, id, { ...STILL, ...act, att: it.att, body: { fore: foreOf(id), low, fromVest: true } });
     const [R, L] = out.list.filter(([n]) => n === 'hand.palm').map(([, H]) => H.o);
     Object.assign(info, { shine: v.shine, mist: v.mist, fire: v.fire });
     return { wrist: { R, L }, hold: v.M };
   };
-  return Object.assign(pose, { at: 'gun', rest: restOf(id), stow: stowOf(act), look: Boolean(act.raise), info });
+  return Object.assign(pose, { at: 'gun', rest: restOf(id), stow: stowOf(act), look: Boolean(act.raise), info, two });
 }
 export function stowOf({ stow, k, holster }) {
   if (!stow) return null;

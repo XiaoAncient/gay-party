@@ -84,7 +84,35 @@ html, body { height: 100%; overflow: hidden; background: #0c0f10; color: #f0e8d0
 .bar.thin i { background: #6f9fb4; }
 #behind { position: absolute; left: 50%; top: 50%; width: 440px; height: 440px; transform: translate(-50%, -50%); overflow: visible; }
 #behind path { fill: #ff3b24; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
-#raid.zombies #time { width: max-content; margin-left: auto; white-space: nowrap; }
+#raid.zombies #time { display: flex; justify-content: flex-end; white-space: nowrap; } /* 太長的時候往左邊長 */
+#zboss { position: absolute; left: 50%; top: 84px; width: min(440px, 46vw); transform: translateX(-50%); text-align: center; }
+#zboss strong { display: block; font-size: 17px; color: #ffb0a0; }
+#zboss .big { height: 14px; margin-top: 3px; background: #2c1512; border: 3px solid var(--ink); }
+#zboss .big i, #zboss .small i { display: block; height: 100%; background: #d8402c; }
+#zboss .subs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; margin-top: 5px; }
+#zboss .subs div { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+#zboss .subs span { width: 62px; text-align: right; white-space: nowrap; }
+#zboss .small { flex: 1; height: 8px; background: #2c1512; border: 2px solid var(--ink); }
+#zboss .small i { background: #e0a040; }
+#zboss em { display: block; margin-top: 3px; font-style: normal; font-size: 12px; color: #ffffffb0; }
+#zglare { position: absolute; inset: 0; z-index: 1; }
+#zinvite, #zpay { position: absolute; left: 24px; top: 130px; -webkit-text-stroke: 0; background: #f2ecd8; color: #26241c; border: 4px solid var(--ink); border-radius: 6px; text-shadow: none; }
+#zinvite { display: flex; gap: 14px; padding: 12px 18px 10px 12px; }
+#zinvite img { width: 96px; height: 96px; image-rendering: pixelated; }
+#zinvite strong, #zinvite span { display: block; }
+#zinvite strong { font-size: 18px; }
+#zinvite span { font-size: 13px; }
+#zinvite p { display: flex; gap: 8px; margin: 8px 0 0; }
+#zinvite b, #zinvite s { padding: 2px 14px; border: 3px solid var(--ink); border-radius: 4px; font-size: 13px; text-decoration: none; }
+#zinvite b { background: #7ac06a; }
+#zinvite s { background: #cfc9b6; color: #26241c70; }
+#zpay { width: 300px; padding: 12px 18px; }
+#zpay strong { display: block; text-align: center; font-size: 18px; border-bottom: 3px solid var(--ink); padding-bottom: 4px; }
+#zpay .rows { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 8px 0; font-size: 13px; }
+#zpay .rows b { text-align: right; }
+#zpay em { display: block; font-style: normal; font-size: 18px; font-weight: 900; border-top: 3px solid var(--ink); padding-top: 4px; }
+#zpay > span { display: block; font-size: 12px; margin-top: 2px; }
+#zinvite[hidden], #zpay[hidden] { display: none; }
 #zm .power { font-size: 15px; font-weight: 900; color: #7af098; }
 #zm .list { margin-top: 4px; }
 #zm .list div { display: flex; justify-content: flex-end; align-items: baseline; gap: 4px; }

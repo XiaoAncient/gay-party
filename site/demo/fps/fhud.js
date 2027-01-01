@@ -19,14 +19,14 @@ import { gunOf, placeName, spreadOf } from './fsim.js';
 import { roundText, stuckText, zombiePrompt, zombieToast } from './fzhud.js';
 import { PAP } from '../../src/sim/stats.js';
 import { ZM } from '../../src/sim/zombies.js';
-import { LOW, SAY, SCHOOL } from './fdata.js';
+import { LOW, RELOAD, SAY, SCHOOL } from './fdata.js';
 import { PING_STYLE } from '../../src/render/pings.js';
 import { pic } from './ficons.js';
 const $ = (id) => document.getElementById(id);
 const lockKeyName = (lock) => Object.values(ITEMS).find((d) => d.cat === 'key' && d.lock === lock)?.name ?? '鑰匙';
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 export const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
-export const THROW_KEYS = [['frag', 'G', '手榴彈'], ['flash', 'V', '閃光彈'], ['molotov', 'X', '汽油彈'], ['smoke', 'B', '煙霧彈']];
+export const THROW_KEYS = [['frag', 'G', '手榴彈'], ['flash', 'V', '閃光彈'], ['molotov', 'X', '汽油彈'], ['smoke', 'B', '煙霧彈'], ['decoy', 'V', '誘餌娃娃']];
 const DIRS = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
 export function promptText(t, w) {
   if (!t) return '';
@@ -211,7 +211,7 @@ export class Hud {
     const show = (id, on) => this.set(`show_${id}`, Boolean(on), (q) => ($(id).hidden = !q));
     const gap = Math.max(3, ((Math.tan((spreadOf(w, p) * Math.PI) / 360) / Math.tan((v.fov * Math.PI) / 360)) * innerWidth) / 2);
     $('cross').style.setProperty('--gap', `${gap.toFixed(1)}px`);
-    show('cross', p.aim <= 0.6 && !p.dead && v.item?.kind === 'gun');
+    show('cross', (p.aim <= 0.6 || RELOAD.pair.includes(v.item?.id)) && !p.dead && v.item?.kind === 'gun');
     show('dot', !p.dead && v.item?.kind !== 'gun');
     show('scope', v.scoped);
     this.markT -= dt;

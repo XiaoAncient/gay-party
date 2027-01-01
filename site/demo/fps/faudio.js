@@ -9,7 +9,7 @@ import { streetPos } from './fstack.js';
 import { isNeedle } from '../../src/sim/stims.js';
 import { linesOf, lineText } from '../../src/data/voices.js';
 import { ENEMIES } from '../../src/data/enemies.js';
-import { DOORS, DRAW, MOTOR, RELOAD, SAY, STEP } from './fdata.js';
+import { DOORS, DRAW, MOTOR, OT_PITCH, RELOAD, SAY, STEP } from './fdata.js';
 import { visitors } from './fcity.js';
 import { pressPlan } from './fhold.js';
 import { pressTime } from './fmodel.js';
@@ -17,7 +17,7 @@ import { showBeats, showParts } from './fshow.js';
 import { trickBeats } from './ftricks.js';
 import { GUNS } from './fspec.js';
 import { PACK } from './fpack.js';
-import { hordeSound } from './fhordesound.js';
+import { decoySong, hordeSound, zShot } from './fhordesound.js';
 const DIR = '../../assets/fps-audio/';
 export const SPEED = 343;
 export const REC = {
@@ -26,6 +26,7 @@ export const REC = {
   rifle_ar: ['ak', 1], rifle_battle: ['savage', 0.9], rifle_556: ['ar15', 1], rifle_mil: ['ar15', 1.05], rifle_carbine: ['sks', 1.03], rifle_marksman: ['sks', 0.9], rifle_dmr: ['tikka', 1], rifle_silenced: ['savages', 1],
   lmg_556: ['ar15', 0.9],
   sniper_bolt: ['mosin', 1], sniper_single: ['arisaka', 1], sniper_mist: ['1917', 1.04], sniper_heavy: ['1917', 0.82], sniper_amr: ['1917', 0.73],
+  zw_lever: ['mosin', 1.06], zw_drum: ['cd', 1.05], zw_belt: ['ak', 0.84], zw_dual: ['ppq', 1.03], zw_amr: ['1917', 0.78],
   shotgun_pump: ['m12', 1], shotgun_police: ['nova', 1], shotgun_auto: ['cd', 1], shotgun_double: ['mossberg', 1], shotgun_short: ['m12', 0.92], shotgun_foreman: ['nova', 0.9], shotgun_drum: ['cd', 0.97],
 };
 const TAKES = { ak: 4, savages: 2, ppqs: 2 };
@@ -127,9 +128,9 @@ export const BEASTS = {
     death: { f0: [55, 62], f1: 0.5, dur: [1.1, 1.4], v: 'o', v2: 'u', rat: 14, ratD: 0.9, vib: 2, br: 0.4, lp: 800, vol: 0.5, fm: 0.75 },
   },
 };
-for (const [kind, set] of Object.entries({ patient: 'runner', mutant: 'bear', sewerhunter: 'runner', sewerpouncer: 'jumper', sewerlurker: 'grabber', sewerboss: 'bear', director: 'zombie', shade: 'jumper', snagger: 'grabber' })) BEASTS[kind] = BEASTS[set];
+for (const [kind, set] of Object.entries({ patient: 'runner', mutant: 'bear', sewerhunter: 'runner', sewerpouncer: 'jumper', sewerlurker: 'grabber', sewerboss: 'bear', director: 'zombie', shade: 'jumper', snagger: 'grabber', butcher: 'tank', plague: 'bloater', summoner: 'screamer', giant: 'tank', stitch: 'bloater', stitchling: 'crawler', burner: 'armored', warden: 'runner', mistmother: 'mistman' })) BEASTS[kind] = BEASTS[set];
 const SPEAKS = new Set(['director']);
-const HEAVY = new Set(['bear', 'mutant', 'sewerboss', 'tank']);
+const HEAVY = new Set(['bear', 'mutant', 'sewerboss', 'tank', 'butcher', 'giant', 'stitch', 'burner']);
 const HARD = new Set([F.WOOD, F.CONCRETE, F.PLANK, F.ASPHALT, F.GRAVEL, F.RAIL]);
 export function soundFiles() {
   const recs = [...new Set([...Object.values(REC).map(([g]) => g), 'ppqs', 'savages'])];
@@ -457,6 +458,7 @@ export class Sfx {
   myShot(e) {
     const { gun } = e;
     if (e.bow) return this.bow({ vol: 0.5 });
+    if (zShot(this, gun, {})) return;
     if (!REC[gun]) return this.thump({});
     const [g, rate] = e.sup && !REC[gun][0].endsWith('s') ? quiet(gun) : REC[gun];
     const { type } = WEAPONS[gun];
@@ -487,6 +489,7 @@ export class Sfx {
   foeShot(e) {
     const at = { x: e.x, y: e.y, z: e.z };
     if (e.bow) return this.bow({ at, far: 26, vol: 0.8 });
+    if (zShot(this, e.gun, { at, far: 70 })) return;
     if (!REC[e.gun]) return this.thump({ at, far: 120 });
     const sup = e.sup || REC[e.gun][0].endsWith('s');
     const [g, rate] = e.sup && !REC[e.gun][0].endsWith('s') ? quiet(e.gun) : REC[e.gun];
@@ -536,6 +539,14 @@ export class Sfx {
     const k = p.reloadEmpty ? 0.72 : 1;
     const plan = p.press ? pressPlan(e.gun, p.feedN) : null;
     const on = (t) => T * (plan ? pressTime(t, k, plan) - (e.back ? plan.to : 0) : t);
+    if (RELOAD.pair.includes(e.gun)) {
+      for (const d of [0, 0.035]) {
+        put('m_ppq_out', T * 0.08 + d);
+        put('m_ppq_in', T * 0.5 + d * 1.4);
+        if (p.reloadEmpty) put('m_ppq_drop', T * 0.86 + d);
+      }
+      return;
+    }
     if (!e.back) put(`m_${g}_out`, on(k * 0.24));
     if (!e.back) this.file(`cloth_${this.take('cloth', 2)}`, { vol: 0.16, wet: 0.03, when: plan ? T * plan.from * 0.7 : T * k * 0.36 });
     if (plan && !e.back) return;
@@ -554,7 +565,30 @@ export class Sfx {
     this.unraise();
     for (const s of this.busy.splice(0)) if (s.when > this.ctx.currentTime) this.fade(s, 0.005);
   }
+  babble(e) {
+    if (e.line === 'hurt' && Math.random() < 0.6) return;
+    const now = this.ctx.currentTime;
+    this.chats = (this.chats ?? []).filter((t) => now - t < 1);
+    if (this.chats.length >= 4 && e.line !== 'die') return;
+    const to = this.out({ x: e.x, y: e.y, z: 1.6 }, 26, 0.75);
+    if (!to) return;
+    this.chats.push(now);
+    const base = OT_PITCH[e.kind] * (0.95 + ((e.id * 7) % 10) / 100) * 1.25;
+    const n = Math.max(1, Math.min(9, [...e.text.replace(/[！？…。，、—~（）\s]/gu, '')].length));
+    const stutter = (e.text.match(/^(?:.、)+/u)?.[0].length ?? 0) / 2;
+    const V = ['a', 'e', 'i', 'o', 'u', 'a', 'o', 'e'];
+    const any = () => V[Math.floor(Math.random() * V.length)];
+    let t = now + to.delay;
+    for (let i = 0; i < n; i++) {
+      const rep = i < stutter;
+      const dur = rep ? 0.07 : rnd(0.065, 0.1);
+      const f = base * (rep ? 1.05 : rnd(0.94, 1.08));
+      this.cry({ f0: [f, f], f1: i === n - 1 ? 0.82 : rnd(0.95, 1.08), dur: [dur, dur], v: rep ? 'e' : any(), v2: rep ? 'e' : any(), rat: 0, ratD: 0, vib: 4, br: 0.1, lp: 3200, vol: 0.5, fm: 1 }, to.node, t);
+      t += dur + (rep ? 0.12 : rnd(0.015, 0.04));
+    }
+  }
   say(e) {
+    if (Object.hasOwn(OT_PITCH, e.kind)) return this.babble(e);
     if (e.beast && !SPEAKS.has(e.kind)) return e.line === 'hurt' ? this.beast(e.kind, 'idle', { x: e.x, y: e.y, z: 0.6 }, 22, 0.7) : undefined;
     const name = voiceFile(e.id, e.kind, e.line, e.v);
     if (!name) return;
@@ -780,7 +814,11 @@ export class Sfx {
       const { type, rpm } = WEAPONS[e.gun];
       const T = 60 / rpm;
       const o = { vol: 0.42, wet: 0.06, hit: true };
-      if (type === 'shotgun') {
+      if (RELOAD.shell.includes(e.gun) && type !== 'shotgun') {
+        this.file('m_m12_open', { ...o, when: T * 0.24, rate: 1.15 });
+        this.file('m_m12_close', { ...o, when: T * 0.52, rate: 1.1 });
+        this.casing('sniper', T * 0.3 + 0.42);
+      } else if (type === 'shotgun') {
         this.file('m_m12_open', { ...o, when: T * 0.14 });
         this.file('m_m12_close', { ...o, when: T * 0.36 });
         this.casing('shotgun', T * 0.16 + 0.42);
@@ -844,7 +882,8 @@ export class Sfx {
     } else if (e.type === 'smoke') this.noise(1.6, 0.35, 2500, { at: { ...at, z: 0.2 }, far: 28, type: 'highpass', rise: 0.1 });
     else if (e.type === 'land') {
       const o = { at: { ...at, z: 0.1 }, far: 20 };
-      if (e.kind === 'molotov') for (let i = 0; i < 5; i++) this.tone(rnd(2500, 5000), 2000, rnd(0.03, 0.07), 0.2, { ...o, far: 30, type: 'triangle', when: Math.random() * 0.06 });
+      if (e.kind === 'decoy') decoySong(this, { ...at, z: 0.1 });
+      else if (e.kind === 'molotov') for (let i = 0; i < 5; i++) this.tone(rnd(2500, 5000), 2000, rnd(0.03, 0.07), 0.2, { ...o, far: 30, type: 'triangle', when: Math.random() * 0.06 });
       else for (const [f, v, when] of [[1800, 0.25, 0], [1600, 0.15, 0.09]]) this.tone(f, f * 0.85, 0.06, v, { ...o, type: 'triangle', when });
     } else if (e.type === 'throw') this.noise(0.18, 0.4, 900, { at, far: 14, type: 'bandpass', q: 0.7, rise: 0.05 });
     else if (e.type === 'swing') this.noise(0.16, 0.5, 1800, { at, far: 14, type: 'bandpass', q: 0.8, rise: 0.03 });
@@ -876,6 +915,7 @@ export class Sfx {
     else if (w.horde) this.horde(e);
   }
   horde(e) {
+    this.kindOf ??= (id) => this.w?.byId.get(id)?.type;
     if (hordeSound(this, e)) return;
     const at = { x: e.x, y: e.y, z: 1.2 };
     const ring = (list, vol, o = {}) => list.forEach(([f, when, dur = 0.25]) => this.tone(f, f * (o.bend ?? 1), dur, vol, { type: 'triangle', wet: 0.3, ...o, when }));
@@ -1037,6 +1077,8 @@ export class Sfx {
       bolt2: () => (pull(0.32, 0.28, 0.94), pull(0.62, 0.34)),
       slap: () => (pull(0.36, 0.32, 0.95), shut(0.68, 0.42)),
       pump: () => (put('m_m12_open', 0.26, at(0.3)), put('m_m12_close', 0.3, at(0.5))),
+      lever: () => (put('m_m12_open', 0.3, at(0.42), 1.15), put('m_m12_close', 0.34, at(0.7), 1.1)),
+      twirl: () => (this.drawn.push(...[this.noise(0.22, 0.12, 2100, { type: 'bandpass', q: 1.1, rise: 0.07, when: at(0.3) })].filter(Boolean)), put('m_ppq_drop', 0.24, at(0.8), 1.1)),
       turn: () => [['up', 0.26], ['back', 0.42], ['fwd', 0.64], ['down', 0.76]].forEach(([m, u]) => put(`m_mosin_${m}`, 0.3, at(u))),
       tap: () => (put(`m_${g}_in`, 0.34, at(0.4), g === 'ak' ? 0.94 : 1.06), cloth(0.14, at(0.44), 1.4)),
       cover: () => put('m_ak_in', 0.4, at(0.42), 0.78),
@@ -1050,6 +1092,11 @@ export class Sfx {
         put('m_ppq_drop', 0.24, at(0.13), 1.25);
         for (let i = 0; i < 12; i++) put('m_ppq_drop', 0.11 - i * 0.006, at(0.28 + 0.34 * (1 - (1 - i / 12) ** 0.42)), 2.1);
         put('m_ak_rel', 0.36, at(0.82), 1.3);
+      },
+      twin: () => {
+        for (const u of [0.54, 0.68]) this.drawn.push(...[this.noise(0.2, 0.13, 2100, { type: 'bandpass', q: 1.1, rise: 0.06, when: at(u) })].filter(Boolean));
+        cloth(0.12, at(0.1), 1.4);
+        put('m_ppq_drop', 0.26, at(0.84), 1.1);
       },
       tube: () => put('m_m12_load2', 0.22, at(0.26)),
       auto: () => put('m_m12_load2', 0.22, at(0.26)),

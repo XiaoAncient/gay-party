@@ -889,7 +889,7 @@ function encodeZombies(world) {
     tr: zm.traps.map((t) => [r3(t.left), r3(t.coolLeft)]),
     bs: zm.bossBar ? [zm.bossBar.type, Math.ceil(zm.bossBar.hp), zm.bossBar.max, r3(zm.bossBar.x), r3(zm.bossBar.y), zm.bossBar.hidden ? 1 : 0] : null,
     ot: ot ? [r3(ot.t), ot.phase, r3(ot.ff), r3(ot.glare), ot.end ? OT_ENDS.indexOf(ot.end) + 1 : 0, ot.called ?? 0] : null,
-    os: ot ? world.entities.filter((e) => e.ot && !e.dead && !e.despawn).slice(0, 8).map((e) => [OT_STAFF.indexOf(e.type), otPct(e)]) : null,
+    os: ot ? world.entities.filter((e) => e.ot && e.type !== 'aiwang' && !e.dead && !e.despawn).slice(0, 8).map((e) => [OT_STAFF.indexOf(e.type), otPct(e)]) : null,
     om: ot ? ot.marks.slice(0, 48).map((m) => [OT_MARKS.indexOf(m.k), r3(m.x), r3(m.y), r3(m.x2), r3(m.y2), r3(m.r), r3(m.t), r3(m.dur), r3(m.w)]) : null,
     op: ot ? ot.pies.slice(0, 16).map((q) => [r3(q.x), r3(q.y)]) : null,
     ol: ot && ot.lamp ? [r3(ot.lamp.x), r3(ot.lamp.y), ot.lamp.cx, ot.lamp.cy] : null,

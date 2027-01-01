@@ -5,9 +5,7 @@ import { B, boardsAt } from '../../src/sim/tiles.js';
 import { DT, SHAPES, ZOMB } from './fdata.js';
 import { perched } from './fhorde.js';
 export const zGun = (id) => Boolean(ITEMS[id]?.zombieOnly);
-const SKIP = Object.keys(ITEMS).filter(zGun);
-export const soon = (t) => t?.kind === 'zbuy' && zGun(t.weapon);
-export const ONLY = { boss: false, ot: false, skip: SKIP, off: soon };
+export const ONLY = {};
 export function asylumRoof(map) {
   const roof = new Uint8Array(map.w * map.h);
   const { x, y, w, h } = ASYLUM_BOX;

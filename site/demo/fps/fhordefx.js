@@ -6,6 +6,8 @@ import { NIGHT, TOWER, ZOMB } from './fdata.js';
 import { Geo, ring } from './fshape.js';
 import { facing, joint } from './fmodel.js';
 import { outward } from './fasylum.js';
+import { bossLights } from './fbossfx.js';
+import { lcdColor, officeLights, officeThings } from './fotfx.js';
 import { hookGeo } from './fspecial.js';
 const mul = (a, k) => a.map((q) => q * k);
 const hash = (a, b = 0) => {
@@ -118,6 +120,7 @@ export function thingsOf(w, time, near, Parts, lightAt, men, eye) {
     const M = k.broken ? joint(H, 0.04, -0.05, 0, TOWER.slump, 0.3, 0.35) : joint(H, 0, 0, shake);
     out.add(`tower.${k.kind === 'flame' ? 'flame' : 'mg'}`, M, k.broken ? 0.4 : 1);
   });
+  officeThings(w, time, add);
   for (const e of w.enemies) {
     if (!e.hook) continue;
     const c = chainOf(w, e, men?.find((m) => m.e === e)?.bones.handR?.o, eye);
@@ -141,7 +144,103 @@ export const spitAt = (s) => {
   const u = Math.min(1, s.t / s.dur);
   return { x: s.sx + (s.tx - s.sx) * u, y: s.sy + (s.ty - s.sy) * u, z: 1.4 * (1 - u) + 0.05 * u + 2 * u * (1 - u), u };
 };
+function arc(view, a, c, eye, k = 1, w = 1) {
+  const d = c.map((t, j) => t - a[j]);
+  const m = c.map((t, j) => (t + a[j]) / 2);
+  const E = m.map((t, j) => t - eye[j]);
+  const s = [d[1] * E[2] - d[2] * E[1], d[2] * E[0] - d[0] * E[2], d[0] * E[1] - d[1] * E[0]];
+  const l = Math.hypot(...s) || 1;
+  const t = (0.012 + Math.hypot(...E) * 0.0009) * w;
+  view.quad(m, mul(d, 0.52), mul(s, (t * 4) / l), 0, mul([0.1, 0.24, 0.5], k));
+  view.quad(m, mul(d, 0.52), mul(s, t / l), 11, [1.5, 2.3, 3.2], k);
+}
+export function zapEvent(view, e) {
+  const Z = (view.zaps ??= []);
+  const bit = (x, y, z, v, col, s, t, more) => view.bits.push({ kind: 3, a: 1, x, y, z, vx: v[0], vy: v[1], vz: v[2], s, t, life: t, g: 2, col, ...more });
+  const q = () => (Math.random() - 0.5) * 2;
+  if (e.type === 'zap') {
+    Z.push({ type: 'zap', t: 0, len: 0.28, x: e.x, y: e.y, z: 1.05, r: e.radius });
+    for (let i = 0; i < 26; i++) bit(e.x, e.y, 1.05, [q() * 5, q() * 5, q() * 3.5], [0.7, 2.6, 0.5], 0.018, 0.25 + Math.random() * 0.3);
+  } else if (e.type === 'zblast') {
+    const at = view.who(e.id) ?? view.w.player;
+    const h = (at.eye ?? 1.5) + (at.lift ?? 0) - 0.2;
+    Z.push({ type: 'zblast', t: 0, len: 0.4, x: e.x, y: e.y, z: h, a: e.angle });
+    for (let i = 0; i < 46; i++) {
+      const a = e.angle + q() * 0.5;
+      const s = 8 + Math.random() * 12;
+      const t = 0.25 + Math.random() * 0.3;
+      const c = [Math.cos(a), Math.sin(a)];
+      view.bits.push({ kind: 2, a: 0.3, x: e.x + c[0] * 0.9, y: e.y + c[1] * 0.9, z: h, vx: c[0] * s, vy: c[1] * s, vz: q() * 2.2, s: 0.1 + Math.random() * 0.12, t, life: t, g: 0, grow: 3.5, col: [0.5, 0.54, 0.58] });
+    }
+    for (let i = 0; i < 12; i++) bit(e.x + Math.cos(e.angle) * (1 + Math.random() * 3), e.y + Math.sin(e.angle) * (1 + Math.random() * 3), 0.05, [Math.cos(e.angle) * 5 + q(), Math.sin(e.angle) * 5 + q(), 1 + Math.random() * 2], [0.25, 0.22, 0.18], 0.02, 0.6, { g: 8 });
+  } else {
+    const at = view.who(e.id) ?? view.w.player;
+    const pts = e.pts.map(([x, y], i) => [x, y, i ? 1.15 : (at.eye ?? 1.5) + (at.lift ?? 0) - 0.16]);
+    Z.push({ type: 'zchain', t: 0, len: 0.25, pts, me: e.me || at === view.w.player });
+    for (const [x, y, z] of pts.slice(1)) for (let i = 0; i < 6; i++) bit(x, y, z, [q() * 3, q() * 3, q() * 3], [1.3, 1.9, 2.6], 0.012, 0.3, { g: 7 });
+  }
+}
+function zapFx(view, v, eye, B) {
+  const q = (...a) => view.quad(...a);
+  for (const g of view.w.throwables) {
+    if (!g.energy) continue;
+    const x = (g.px ?? g.x) + (g.x - (g.px ?? g.x)) * v.alpha;
+    const y = (g.py ?? g.y) + (g.y - (g.py ?? g.y)) * v.alpha;
+    const z = rayHeight(g);
+    if (Math.hypot(x - eye[0], y - eye[2]) < 0.5) continue;
+    for (let i = 4; i >= 0; i--) {
+      const s = 0.085 * (1 - i * 0.16);
+      q([x - g.dx * i * 0.16, z, y - g.dy * i * 0.16], mul(B.r, s), mul(B.u, s), 10, [0.5, 2.4, 0.4], i ? 0.5 - i * 0.09 : 1);
+    }
+    q([x, z, y], mul(B.r, 0.42), mul(B.u, 0.42), 8, [0.12, 0.6, 0.1]);
+    q([x, 0.03, y], [0.9, 0, 0], [0, 0, 0.9], 8, [0.05, 0.24, 0.04]);
+  }
+  for (const z of view.zaps ?? []) {
+    z.t += v.dt;
+    const u = Math.min(1, z.t / z.len);
+    const k = (1 - u) ** 1.5;
+    if (z.type === 'zap') {
+      const r = z.r * (0.35 + 0.65 * Math.sqrt(u));
+      const c = [z.x, z.z, z.y];
+      q(c, mul(B.r, r * 0.8), mul(B.u, r * 0.8), 8, mul([0.5, 2.3, 0.4], k));
+      q(c, mul(B.r, r * 0.3 * (1 - u)), mul(B.u, r * 0.3 * (1 - u)), 10, [1.2, 3, 1], k);
+      q([z.x, 0.03, z.y], [r, 0, 0], [0, 0, r], 8, mul([0.2, 0.9, 0.15], k));
+    } else if (z.type === 'zblast') {
+      for (let i = 0; i < 3; i++) {
+        const d = 0.8 + Math.max(0, u - i * 0.12) * 9;
+        const r = 0.2 + d * 0.3;
+        q([z.x + Math.cos(z.a) * d, z.z, z.y + Math.sin(z.a) * d], mul(B.r, r), mul(B.u, r * 0.8), 8, mul([0.3, 0.33, 0.36], k * (1 - i * 0.25)));
+      }
+    } else {
+      z.pts.forEach((p, i) => {
+        if (!i) return;
+        let from = z.pts[i - 1];
+        if (i === 1 && z.me && view.muzzle) from = [view.muzzle[0], view.muzzle[2], view.muzzle[1]];
+        const n = Math.max(3, Math.min(14, Math.round(Math.hypot(p[0] - from[0], p[1] - from[1]) / 0.35)));
+        for (let two = 0; two < 2; two++) {
+          let a = null;
+          for (let j = 0; j <= n; j++) {
+            const e = j / n;
+            const wild = j && j < n ? (0.22 - two * 0.08) * (i === 1 ? Math.min(1, 0.15 + e * 1.6) : 1) : 0;
+            const c = [from[0] + (p[0] - from[0]) * e, from[2] + (p[2] - from[2]) * e, from[1] + (p[1] - from[1]) * e].map((t) => t + (Math.random() - 0.5) * wild * 2);
+            if (a) arc(view, a, c, eye, k, two ? 0.5 : 1);
+            a = c;
+          }
+        }
+        q([p[0], p[2], p[1]], mul(B.r, 0.5), mul(B.u, 0.5), 8, mul([0.25, 0.5, 0.9], k));
+      });
+    }
+  }
+  if (view.zaps) view.zaps = view.zaps.filter((z) => z.t < z.len);
+}
+export const rayHeight = (g) => {
+  const gone = Math.hypot(g.x - (g.ox ?? g.x), g.y - (g.oy ?? g.y));
+  const u = Math.min(1, gone / Math.max(0.5, gone + (g.left ?? 0)));
+  return 1.45 - 0.35 * u;
+};
+export const FLARE = { zw_raygun: [0.5, 3, 0.45], zw_tesla: [1, 2, 3.6], zw_thunder: [0.5, 0.54, 0.6], zw_nail: [0.3, 0.3, 0.3] };
 export function hordeFx(view, v, eye, B) {
+  zapFx(view, v, eye, B);
   const { w, time } = view;
   const { zm } = w;
   const far = (x, y) => Math.hypot(x - eye[0], y - eye[2]) > v.far;
@@ -165,7 +264,7 @@ export function hordeFx(view, v, eye, B) {
       for (const [d, c, z] of list.sort((x, y) => y[0] - x[0])) q(c, mul(B.r, z), mul(B.u, z), 2, [0.42, 0.6, 0.1], 0.5 * fade * Math.min(1, d / 0.9));
       continue;
     }
-    const col = a.type === 'aiwang' || a.lcd ? [0.1, 0.5, 0.6] : ACID;
+    const col = a.lcd ? lcdColor(time, a.x) : ACID;
     q([a.x, 0.022, a.y], [a.r * 1.22, 0, 0], [0, 0, a.r * 1.22], 9, col, fade);
     if (some(3)) view.bits.push({ kind: 2, a: 0.22 * fade, x: a.x + (Math.random() - 0.5) * a.r, y: a.y + (Math.random() - 0.5) * a.r, z: 0.12, vx: 0, vy: 0, vz: 0.5, s: 0.14, t: 1.2, life: 1.2, g: 0, grow: 2, col: [0.4, 0.55, 0.14] });
   }
@@ -217,16 +316,7 @@ export function hordeFx(view, v, eye, B) {
       for (let k = 0; k <= 7; k++) {
         const u = k / 7;
         const c = along ? [x0 + h(1) * (x1 - x0) + (h(k + 20) - 0.5) * 0.5, 0.15 + h(2) * 1.9 + (h(k + 40) - 0.5) * 0.45, y0 + u * (y1 - y0)] : [x0 + u * (x1 - x0), 0.15 + h(2) * 1.9 + (h(k + 40) - 0.5) * 0.45, y0 + h(1) * (y1 - y0) + (h(k + 20) - 0.5) * 0.5];
-        if (a) {
-          const d = c.map((t, j) => t - a[j]);
-          const m = c.map((t, j) => (t + a[j]) / 2);
-          const E = m.map((t, j) => t - eye[j]);
-          const s = [d[1] * E[2] - d[2] * E[1], d[2] * E[0] - d[0] * E[2], d[0] * E[1] - d[1] * E[0]];
-          const l = Math.hypot(...s) || 1;
-          const t = 0.012 + Math.hypot(...E) * 0.0009;
-          q(m, mul(d, 0.52), mul(s, (t * 4) / l), 0, [0.1, 0.24, 0.5]);
-          q(m, mul(d, 0.52), mul(s, t / l), 11, [1.5, 2.3, 3.2], 1);
-        }
+        if (a) arc(view, a, c, eye);
         a = c;
       }
     }
@@ -282,5 +372,6 @@ export function hordeLights(w, eye, time) {
     out.push([(z.x0 + z.x1 + 1) / 2, 1, (z.y0 + z.y1 + 1) / 2, def.kind === 'fire' ? 1.3 + 0.2 * Math.sin(time * 13) : 0.5 + 0.35 * hash(Math.floor(time * 22), i)]);
   });
   for (const k of zm.turrets ?? []) if (k.firing) out.push([k.x + Math.cos(k.angle) * 2, 1, k.y + Math.sin(k.angle) * 2, 1.1 + 0.2 * Math.sin(time * 17)]);
+  out.push(...bossLights(w, time), ...officeLights(w));
   return out.map((p) => [Math.hypot(p[0] - eye[0], p[2] - eye[2]), p]).filter(([d]) => d < 40).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, p]) => p);
 }

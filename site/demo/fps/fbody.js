@@ -1,6 +1,8 @@
 
 import { NO_LEGS, crawlPose, hordePose, hordeStep } from './fhorde.js';
 import { SPECIAL_CLAW } from './fspecial.js';
+import { BOSS_CLAW } from './fboss.js';
+import { OT_CLAW } from './fot.js';
 import { MELEE } from '../../src/data/items.js';
 import { DOWNED } from '../../src/sim/combat.js';
 import { Medic, drawMed } from './fmed.js';
@@ -257,7 +259,7 @@ function claw(e, A, t, q) {
   const sway = Math.sin(A.breath * 0.9);
   const r = A.ready;
   const tall = e.type === 'mistman';
-  const style = CLAW[e.type] ?? SPECIAL_CLAW[e.type];
+  const style = CLAW[e.type] ?? SPECIAL_CLAW[e.type] ?? BOSS_CLAW[e.type] ?? OT_CLAW[e.type];
   q[2] += (tall ? -17 : -11) - 6 * r + sway * 2 - Math.max(0, hit) * 22 + Math.max(0, -hit) * 10;
   q[7] = -78 + r * (tall ? 48 : 70) + sway * 5 + hit * -26 + Math.max(0, -hit) * 40;
   q[9] = -76 + r * (tall ? 42 : 62) - sway * 6 + hit * -30 + Math.max(0, -hit) * 34;
@@ -273,6 +275,7 @@ function claw(e, A, t, q) {
     q[11] += Math.sin(A.breath * 2.3) * style.sniff * (1 - go);
     q[12] += Math.sin(A.breath * 1.3) * style.sniff * 0.6 * (1 - go);
   }
+  if (style.chop && hit) q[9] += hit < 0 ? -hit * -86 : -hit * 42;
   if (e.type === 'director' && hit) q[7] += 40 * Math.abs(hit);
   if (style.heavy && hit) for (const i of [7, 9]) q[i] += hit < 0 ? -hit * 70 : -hit * 34;
   const phase = { coil: 'windup', leap: 'run', land: 'stun' }[e.act?.[0]] ?? e.charge?.phase;
@@ -280,8 +283,13 @@ function claw(e, A, t, q) {
   to('coil', phase === 'windup' ? 1 : 0, phase === 'windup' ? 0.25 : 0.4);
   to('leap', phase === 'run' ? 1 : 0, 0.4);
   to('daze', phase === 'stun' ? 1 : 0, 0.15);
-  if (A.coil > 0.01) COIL.forEach((v, i) => (q[i] += v * A.coil));
-  if (A.leap > 0.01) LEAP.forEach((v, i) => (q[i] += (v - q[i]) * A.leap));
+  if (style.ram) {
+    for (const [i, v] of Object.entries(RAM_UP)) q[i] += v * A.coil;
+    for (const [i, v] of Object.entries(RAM)) q[i] += (v - q[i]) * A.leap;
+  } else {
+    if (A.coil > 0.01) COIL.forEach((v, i) => (q[i] += v * A.coil));
+    if (A.leap > 0.01) LEAP.forEach((v, i) => (q[i] += (v - q[i]) * A.leap));
+  }
   if (A.daze > 0.01) DAZE.forEach((v, i) => (q[i] += (v + (i === 12 || i === 11 ? Math.sin(A.breath * 6) * 9 : 0)) * A.daze));
 }
 const CLAW = {
@@ -291,6 +299,8 @@ const CLAW = {
   sewerpouncer: { calm: { 2: -21, 3: 32, 4: -34, 5: 32, 6: -34, 7: 30, 9: 30, 11: 14 }, hot: { 2: -8, 7: -20, 9: -20, 8: 10, 10: 10 }, sniff: 8 },
   sewerlurker: { calm: { 2: 6, 8: 10, 10: 10, 11: -6 }, hot: { 2: -8, 8: 8, 10: 8, 7: -8, 9: -8 }, sniff: 6 },
 };
+const RAM_UP = { 1: -0.04, 2: -24, 3: 30, 4: -22, 5: -6, 6: -30, 7: 20, 9: 20, 8: 12, 10: 12, 11: -14 };
+const RAM = { 2: -46, 7: -14, 8: -18, 9: -30, 10: 20, 11: 34, 12: 7 };
 const COIL = [0, -0.05, -20, 34, -40, 34, -40, -34, 14, -34, 14, 26, 0];
 const LEAP = [0, 0.1, -52, -22, -40, -34, -56, 62, 12, 62, 12, 44, 0];
 const DAZE = [0, 0, -16, 14, -22, 6, -16, -40, 6, -40, 6, -16, 0];
@@ -609,6 +619,7 @@ function workOf(e, A, t) {
   const act = A.loader?.act;
   if (act?.item?.kind === 'gun') return Object.assign(loadWork(act, A.lie ?? 0), { from: A.from });
   if (e.kind !== 'player') return null;
+  if (!act && e.gun && gunModel(e.gun.id).pair) return Object.assign(loadWork({ item: { id: e.gun.id, it: e.gun }, reload: null, feed: null, cycle: null, slide: 0, raise: null }, A.lie ?? 0), { from: A.from });
   const hold = act?.item ?? (e.gun ? null : e.melee);
   const id = hold?.id;
   if (!MELEE[id]) return null;
@@ -627,7 +638,7 @@ function workOf(e, A, t) {
 }
 export function drawScav(out, e, t, A = newAnim(e)) {
   if (four(e)) return four(e)[2](out, e, t, A, strikeAt(e, t));
-  const look = { gone: e.type === 'crawler' ? NO_LEGS : [], man: `man.${outfitOf(e)}`, tool: e.type === 'director' || (e.type === 'snagger' && !['throw', 'pull'].includes(e.act?.[0]) && 'hang'), gun: e.gun?.id, hat: A.hat };
+  const look = { gone: e.type === 'crawler' ? NO_LEGS : [], man: `man.${outfitOf(e)}`, tool: e.type === 'director' || BOSS_CLAW[e.type]?.chop || (e.type === 'snagger' && !['throw', 'pull'].includes(e.act?.[0]) && 'hang'), gun: e.gun?.id, hat: A.hat };
   const size = (M) => {
     const k = (e.beast && SHAPES[e.type]?.scale) || 1;
     return k === 1 ? M : { o: M.o, r: M.r.map((v) => v * k), u: M.u.map((v) => v * k), f: M.f.map((v) => v * k) };

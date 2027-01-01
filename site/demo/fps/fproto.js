@@ -10,7 +10,7 @@ const r = (v, k = 1000) => Math.round(v * k) / k;
 export const r5 = (v) => r(v, 1e5);
 const PRESS = ['firePressed', 'crouch', 'prone', 'jump', 'lamp', 'use', 'reload', 'ammo', 'heal', 'place'];
 const HOLD = ['sprint', 'aiming', 'fire', 'useHeld', 'ease'];
-const THROWS = ['frag', 'smoke', 'flash', 'molotov'];
+const THROWS = ['frag', 'smoke', 'flash', 'molotov', 'decoy'];
 const SHOWS = ['draw', 'look'];
 const packShow = (s) => [index(SHOWS, s.act), r(s.t), r(s.len), (s.quick ? 1 : 0) + (s.empty ? 2 : 0)];
 const cleanShow = (v) => (Array.isArray(v) && SHOWS[v[0]] && Number.isFinite(v[1]) && v[1] >= 0 && v[2] > 0 && v[2] < 20 ? { act: SHOWS[v[0]], t: Math.min(v[1], v[2]), len: v[2], quick: (v[3] & 1) === 1, empty: (v[3] & 2) === 2 } : null);

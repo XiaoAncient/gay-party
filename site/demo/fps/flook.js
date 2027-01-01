@@ -10,16 +10,18 @@ export function lookAct(id, loaded = true) {
   if (RELOAD.hinge.includes(s)) return loaded ? 'shell' : 'break2';
   if (RELOAD.string.includes(s)) return loaded ? 'arrow' : 'string';
   if (RELOAD.belt.includes(s)) return 'belt';
+  if (RELOAD.pair.includes(s)) return 'twin';
+  if (RELOAD.cell.includes(s)) return 'mag';
   if (!canPress(s)) return GUNS[s].parts.includes('pump') ? 'tube' : 'auto';
   return 'mag';
 }
 export function rackAct(id, loaded = true) {
   const s = shapeOf(id);
   if (WEAPONS[s].type === 'pistol') return loaded ? 'press' : null;
-  return handCycled(s) ? 'turn' : GUNS[s].rack[0] < 0 ? 'slap' : 'bolt';
+  return RELOAD.shell.includes(s) && handCycled(s) ? 'lever' : handCycled(s) ? 'turn' : GUNS[s].rack[0] < 0 ? 'slap' : 'bolt';
 }
 export const SECOND = { mag: 0.66, tube: 0.5, auto: 0.5, belt: 0.64 };
-export const secondAct = (act, id, loaded) => (act === 'mag' ? rackAct(id, loaded) : act === 'tube' ? 'pump' : act === 'auto' || act === 'belt' ? 'bolt' : null);
+export const secondAct = (act, id, loaded) => (act === 'mag' ? rackAct(id, loaded) : act === 'tube' ? 'pump' : act === 'auto' ? (handCycled(shapeOf(id)) ? rackAct(id, loaded) : 'bolt') : act === 'belt' ? 'bolt' : null);
 export const lookTime = (act) => DRAW.look[act] ?? DRAW.act[act] * DRAW.look.other;
 const OUT = 0.2;
 const BACK = 0.5;

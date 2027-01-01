@@ -34,7 +34,7 @@ import { hasStim, isNeedle } from '../../src/sim/stims.js';
 import { NOISE, PLAYER, VISION } from '../../src/config.js';
 import { ENEMIES } from '../../src/data/enemies.js';
 import { ZOMBIE_MAP } from '../../src/data/maps.js';
-import { BODY, DOORS, DT, FREE_KIT, GORE, GUNPLAY, GUN_KG, IMPULSE, JUMP, LAMP_OFF, MOVES, NET, NIGHT, PRESS, RANGE, RECOIL, RELOAD, SHAPES, SHOVE, TEST, TOWER, TUNE, WHIZ } from './fdata.js';
+import { BODY, DOORS, DT, FREE_KIT, GORE, GUNPLAY, GUN_KG, IMPULSE, JUMP, LAMP_OFF, MOVES, NET, NIGHT, PRESS, RANGE, RECOIL, RELOAD, SHAPES, SHOVE, TEST, TOWER, TUNE, WHIZ, OFFICE } from './fdata.js';
 import { pushOut, vaultSpot } from './fsolid.js';
 import { sitesOf } from './fmine.js';
 import { NO_LEGS } from './fhorde.js';
@@ -453,7 +453,7 @@ function hush(w, f) {
   w.events.splice(0, Infinity, ...w.events.filter((v) => v.type !== 'noise' || v.noise.id <= from));
   return ok;
 }
-export const canPress = (id) => !shellFed(id) && ![...RELOAD.drum, ...RELOAD.hinge, ...RELOAD.string, ...RELOAD.belt].includes(id);
+export const canPress = (id) => !shellFed(id) && ![...RELOAD.drum, ...RELOAD.hinge, ...RELOAD.string, ...RELOAD.belt, ...RELOAD.cell, ...RELOAD.pair].includes(id);
 export function pressTimes(id, n, dur) {
   const { reload, caliber } = WEAPONS[id];
   const all = reload * (PRESS.out + PRESS.back) + n * PRESS.each[caliber];
@@ -914,7 +914,7 @@ export function deathOf(w, e, b, head, blown = false) {
   const run = e.pace > 2.6;
   if (e.beast && SHAPES[e.type]?.four) return { type: 'beast', yaw: e.yaw, from: e.yaw, side: w.fx.chance(0.5) ? 1 : -1, part: 'torso', gone: [] };
   const part = head ? 'head' : partOf(e, b);
-  const cut = w.tune.gore !== 0;
+  const cut = w.tune.gore !== 0 && !OFFICE.includes(e.type);
   const gone = !cut ? [] : b.gun ? goneOf(w, b, part) : blown ? ['upperL', 'thighR', 'lowerR', 'shinL'].filter(() => w.fx.chance(0.6)) : [];
   const leg = gone.some((g) => /shin|thigh/.test(g));
   const arm = gone.find((g) => /upper|lower/.test(g));
@@ -1005,6 +1005,7 @@ function translate(w) {
   for (const p of w.players) reloadStart(w, p);
   for (const v of w.events.splice(0)) {
     const e = w.byId.get(v.id);
+    if (v.type === 'zsummon' && e) e.castAt = w.time;
     if (v.type === 'zscream' && e) e.screamAt = w.time;
     if (v.type === 'muzzle') fired(w, v, e);
     else if (v.type === 'hit') struck(w, v, e);

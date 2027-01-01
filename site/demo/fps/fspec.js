@@ -47,6 +47,15 @@ export const SPECS = {
   crossbow: { own: 'cross', col: DARK, wood: WOOD, len: 0.5, wing: 0.3, w: 0.022 },
   bow_steel: { own: 'cross', col: GREY, wood: [0.24, 0.24, 0.25], len: 0.56, wing: 0.27, w: 0.026, steel: true },
   launcher_40: L({ rec: [-0.1, 0.07, -0.016, 0.06, 0.026, 'box'], bz: 0.36, br: 0.0275, by: 0.034, hg: ['ribs', 0.12, 0.29, 0.031, 0.031, 0.034], stock: 'fixed', mag: mag('none', 0, 0), iron: [0.0, 0.33], rail: 0.068, parts: ['body', 'barrel'], hinge: [0, -0.005, 0.07], port: [0, 0.034, 0.05], openBy: 0.7, shell: 'grenade', bore: 0.021, col: [0.36, 0.37, 0.33] }),
+  zw_raygun: { own: 'ray' },
+  zw_dual: { own: 'dual', len: 0.186, h: 0.03, w: 0.0142, gl: 0.105, col: [0.78, 0.8, 0.83], gripCol: [0.22, 0.2, 0.19], comp: true },
+  zw_thunder: L({ rec: [-0.16, 0.17, -0.016, 0.078, 0.027, 'box'], bz: 0.42, by: 0.034, br: 0.024, hg: ['round', 0.17, 0.345, 0.0305, 0.031, 0.03], muzzle: 'none', stock: 'fixed', wood: [0.62, 0.48, 0.36], recCol: [0.34, 0.33, 0.32], mag: mag('can', 0.118, 0.11, 0.0265, 0.0265, 0), iron: [-0.11, 0.32], rail: 0.084, cock: [0.13, 0.062] }),
+  zw_tesla: L({ rec: [-0.15, 0.18, -0.014, 0.062, 0.021, 'box'], bz: 0.37, by: 0.034, br: 0.0125, hg: ['round', 0.18, 0.36, 0.0265, 0.029, 0.03], muzzle: 'none', stock: 'skel', col: [0.33, 0.36, 0.42], mag: mag('box', 0.12, 0.13, 0.0155, 0.036, 0), iron: [-0.11, 0.33], rail: 0.062 }),
+  zw_nail: L({ rec: [-0.13, 0.17, -0.012, 0.062, 0.025, 'box'], bz: 0.3, br: 0.009, hg: ['box', 0.17, 0.268, 0.0225, 0.0255, 0.03], muzzle: 'none', stock: 'none', col: [1.5, 1.02, 0.2], recCol: [1.5, 1.02, 0.2], mag: mag('box', 0.118, 0.2, 0.0095, 0.027, 0.055), magCol: [0.5, 0.51, 0.53], iron: [-0.08, 0.25], rail: 0.062, hold: 0.196 }),
+  zw_lever: L({ rec: [-0.1, 0.16, -0.012, 0.054, 0.0178, 'box'], bz: 0.7, br: 0.0098, by: 0.034, hg: ['wood', 0.16, 0.42, 0.0225, 0.0255, 0.018], stock: 'sport', grip: false, wood: [0.86, 0.5, 0.3], recCol: [0.33, 0.33, 0.34], mag: mag('tube', 0, 0.62), iron: [0.02, 0.67], rail: 0.054, parts: ['body', 'lever'], port: [0, -0.03, 0.12], shell: '762', worn: true }),
+  zw_drum: L({ rec: [-0.16, 0.2, -0.016, 0.064, 0.0235, 'box'], bz: 0.62, br: 0.0135, by: 0.037, hg: ['box', 0.2, 0.43, 0.0275, 0.03, 0.028], muzzle: 'brake', stock: 'fixed', mag: mag('drum', 0.125, 0.16, 0.034, 0.08, 0), iron: [-0.11, 0.4], rail: 0.064, cock: [0.165, 0.052], col: [0.24, 0.24, 0.25], magCol: [0.3, 0.3, 0.31] }),
+  zw_belt: L({ rec: [-0.18, 0.24, -0.018, 0.07, 0.025, 'box'], bz: 0.86, br: 0.0105, hg: ['box', 0.24, 0.42, 0.027, 0.026, 0.02], jacket: [0.418, 0.8, 0.0205, 0.0205, 0.034], muzzle: 'flash', stock: 'fixed', wood: [0.5, 0.34, 0.24], recCol: [0.3, 0.32, 0.3], mag: mag('belt', 0.11, 0.13, 0.034, 0.055, 0), iron: [-0.09, 0.66], rail: 0.07, bipod: 0.52, carry: true, col: [0.3, 0.32, 0.3], parts: ['body', 'mag', 'bolt', 'lid'] }),
+  zw_amr: L({ rec: [-0.19, 0.27, -0.022, 0.062, 0.025, 'box'], bz: 1.22, br: 0.0155, by: 0.032, hg: ['round', 0.27, 0.55, 0.028, 0.0305, 0.028], muzzle: 'bigbrake', stock: 'skel', wood: [0.5, 0.48, 0.4], mag: mag('box', 0.15, 0.11, 0.019, 0.054, 0), rail: 0.064, scope: [0.112, -0.035], bolt: 'turn', bipod: 0.5, col: [0.5, 0.48, 0.4], recCol: [0.27, 0.27, 0.25] }),
 };
 const FAMILY = {
   pistol: { sight: 0.048, ads: 0.4, drop: 0.0004, tip: [0, 0.032, 0.165], fore: [-0.006, -0.05, -0.02], mag: [0, -0.085, -0.03], lips: [0, 0.018, -0.024], rack: [0, 0.035, -0.02], grip: [0, -0.043, -0.024], rail: 0.044, under: [0.008, 0.1, 0.013], parts: ['body', 'slide', 'mag'] },
@@ -72,6 +81,8 @@ KIND.long = (s, id) => {
   };
 };
 KIND.pistol = (s) => ({ ...FAMILY.pistol, sight: 0.02 + s.h, tip: [0, 0.012 + s.h * 0.55, s.len - 0.045 + (s.sup ? 0.13 : s.comp ? 0.03 : 0)], mag: [0, -s.gl + 0.018 - (s.ext ?? 0), -0.03], lips: [0, 0.005, -0.029], rack: [0, 0.012 + s.h * 0.7, -0.02], rail: 0.013 + s.h, under: [0.006, s.len - 0.1, s.w] });
+KIND.dual = (s) => ({ ...KIND.pistol(s), pair: true });
+KIND.ray = () => ({ ...FAMILY.pistol, sight: 0.055, lips: null, tip: [0, 0.022, 0.166], mag: [0, -0.1, -0.03], rack: [0, 0.038, -0.02], rail: 0.046 });
 export const DRUM = [0, 1, 2, 3, 4, 5].map((i) => [Math.cos((i / 3) * Math.PI) * 0.0135, 0.028 + Math.sin((i / 3) * Math.PI) * 0.0135, -0.0145]);
 KIND.revolver = () => ({ ...FAMILY.pistol, sight: 0.0625, lips: null, tip: [0, 0.042, 0.215], rail: 0.056, under: [0.01, 0.15, 0.012], port: [-0.045, 0.012, 0.01], shell: 'round', drum: [-0.034, -0.02, 0], bores: DRUM, parts: ['body', 'drum'] });
 KIND.cross = (s) => ({ optic: -0.09, sight: 0.088, ads: 0.26, drop: 0.0004, tip: [0, 0.042, s.len], fore: [0, -0.002, 0.27], mag: [0, 0, 0.2], rack: [0, 0.045, 0.1], grip: [0, -0.05, -0.07], rail: 0.058, under: [-0.012, 0.34, s.w], port: [0, 0.05, 0.22], shell: 'arrow', string: 0.3, parts: ['body', 'string', 'arrow'] });
@@ -103,6 +114,7 @@ function mounts(id, s, g) {
 }
 function swaps(id, s, g) {
   const has = weaponSlots(id);
+  if (id.startsWith('zw_')) return g.scoped ? ['glass'] : [];
   const out = [];
   const base = s.family === 'rifle' || s.family === 'smg';
   if (has.includes('sight') && WEAPONS[id].type !== 'pistol') out.push(...(g.scoped ? ['glass'] : ['iron', 'fold']));

@@ -32,6 +32,7 @@ export const outfitOf = (e) => {
   if (e.kind === 'player') return PALS + colorOf(e.color);
   const list = WHO[e.type] ?? WHO.scav;
   if (e.type === 'armored') return list[e.vestOff || e.vest === 0 ? 1 : 0];
+  if (OUTFITS[list[0]].ot) return list[e.dead ? 1 : 0];
   return list[e.id % list.length];
 };
 export const hasHat = (e) => Boolean(OUTFITS[outfitOf(e)].makeHat) || !['dead', 'mask', 'hood', 'hair', 'messy', 'hoodie', 'mad', 'own'].includes(OUTFITS[outfitOf(e)].head);
@@ -251,6 +252,7 @@ function foremanKit(body, { upper, shin }) {
 function head(o) {
   let g = new Geo(6000);
   const face = [[-0.13, 0.034, 0.045, 0.03], [-0.112, 0.056, 0.07, 0.026], [-0.075, 0.074, 0.088, 0.016], [-0.03, 0.084, 0.1, 0.008], [0.03, 0.087, 0.104, 0.0], [0.08, 0.082, 0.1, -0.006], [0.12, 0.058, 0.074, -0.01], [0.138, 0.02, 0.028, -0.01]];
+  if (o.face) return [o.face(o), new Geo(1)];
   if (o.head === 'own') return ownHead(o);
   if (o.head === 'mask' || o.head === 'hood') return hooded(o);
   const dead = o.head === 'dead';

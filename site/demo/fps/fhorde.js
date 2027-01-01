@@ -1,6 +1,8 @@
 
 import { flatRing, ring } from './fshape.js';
 import { SPECIAL_OUTFITS, actStep } from './fspecial.js';
+import { BOSS_OUTFITS } from './fboss.js';
+import { OT_OUTFITS } from './fot.js';
 const BLOOD = [0.42, 0.045, 0.035];
 const mul = (c, k) => c.map((v) => v * k);
 const Q = [-1, 1];
@@ -66,6 +68,8 @@ export const HORDE_OUTFITS = {
     { ...dead, coat: cloth([0.42, 0.38, 0.32]), pants: cloth([0.24, 0.25, 0.22]), skin: [0.6, 1.2, 1.26], hair: [0.22, 0.2, 0.17], kit: crawlerKit },
   ],
   ...SPECIAL_OUTFITS,
+  ...BOSS_OUTFITS,
+  ...OT_OUTFITS,
 };
 export const NO_LEGS = ['thighL', 'thighR'];
 const smooth = (v) => {
