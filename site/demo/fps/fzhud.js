@@ -76,6 +76,7 @@ export function zombieToast(e, w) {
   if (e.type === 'ztrap') return e.on ? [`${TRAP_NAME[TRAPS[e.i]?.kind] ?? '陷阱'}開了（${TRAP.dur} 秒）`, 'warn', 2.5] : null;
   if (e.type === 'zgrab') return e.me ? ['被纏人屍抓住了！等隊友把牠打死', 'bad', 3] : [`${who()}被纏人屍抓住了！快去把牠打死`, 'bad', 3];
   if (e.type === 'zhook') return e.me ? null : [`${who()}被勾人屍勾走了！快打那隻勾人屍`, 'bad', 3];
+  if (e.type === 'zrespawn') return e.me ? ['你回來了：分數還在，槍要重新買', 'good', 4] : [`${who()}回來了`, 'good', 2.5];
   if (e.type === 'zroundEnd' && e.sp === 'horde') return [`撐過去了！殭屍退回霧裡（第 ${e.round} 回合結束）`, 'good', 3.5];
   if (e.type === 'zroundEnd') return [`第 ${e.round} 回合結束`, '', 2.5];
   if (e.type === 'zdoor') return [e.area ? `門打開了：${e.area}` : '門打開了', 'warn', 2.5];
@@ -273,7 +274,7 @@ export class ZombieHud {
     }
     const has = w.player.zturret ? `身上有一座${w.player.zturret === 2 ? '火焰塔' : '機槍塔'}：按 B 放在面前` : '';
     if (this.tower.textContent !== has) this.tower.textContent = has;
-    const rows = w.players.map((q) => [q.id === w.player.id, q.name, q.pts ?? 0, q.zkills ?? 0]);
+    const rows = (w.net ? w.zm.players ?? [] : w.players).map((q) => [q.id === w.player.id, q.name, q.pts ?? 0, q.zkills ?? q.kills ?? 0]);
     const key = JSON.stringify(rows);
     if (key !== this.last) {
       this.last = key;

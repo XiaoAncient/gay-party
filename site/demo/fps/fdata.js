@@ -44,6 +44,7 @@ export const STACKS = {
 export const CLIMB = { cross: 1.7, faint: 3, trail: 12, near: 7, soon: 16, inner: 20 };
 const TABLE = (z0, z1) => [[z0, z1, true, true, [0, 0.02, 1, 0.98]], ...[[0.02, 0.08], [0.86, 0.08], [0.02, 0.8], [0.86, 0.8]].map(([a, b]) => [0, z0, true, true, [a, b, a + 0.12, b + 0.12]])];
 export const ZOMB = { sill: 0.92, head: 2.12, climb: { zombie: 1.2, runner: 0.7, crawler: 1.6, bloater: 1.5, spitter: 1.2, armored: 1.4, screamer: 0.9, tank: 1.8, jumper: 0.6, grabber: 1, shade: 0.8, snagger: 1.1, fireman: 1.3 }, perch: [0.5, 1.0], short: 0.75, hang: 0.3, drop: 0.35,
+  watch: 2.5,
   near: 9, marks: 6,
   bear: 2.2,
   vanish: 0.14,
@@ -384,12 +385,13 @@ export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
 export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
 export const ownKeys = (s) => s.replace(/按 Z/g, '按 V');
 export const NET = {
-  ver: 15,
+  ver: 16,
   port: 8789,
   back: 12,
   delay: 4,
   delayMax: 10,
   smooth: 12,
+  hordeEvery: 3,
 };
 export const ROOM = {
   broker: 'wss://0.peerjs.com/peerjs',

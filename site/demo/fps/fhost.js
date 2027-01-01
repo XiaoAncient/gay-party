@@ -1,21 +1,22 @@
 
-import { GameHost } from '../../src/net/host.js';
+import { GLOBAL_EVENTS, GameHost, ID_EVENTS } from '../../src/net/host.js';
 import { HELLO_TIMEOUT, INPUT_IDLE, MAX_INFLIGHT, MAX_MSGS_PER_SEC, MSG_BURST, EVQ_MAX, NEXT_RAID_DELAY, SILENT_KICK, SNAP_EVERY, VIEW_RANGE, EVENT_RANGE, cleanCode, cleanName } from '../../src/net/protocol.js';
 import { GAME_VERSION, SIM_HZ } from '../../src/config.js';
 import { raidEndAt, updateRaid } from '../../src/sim/raid.js';
 import { playerHearMul } from '../../src/sim/noise.js';
 import { zoneOf } from '../../src/sim/zones.js';
-import { MAPS } from '../../src/data/maps.js';
+import { MAPS, ZOMBIE_MAP } from '../../src/data/maps.js';
 import { DT, NET, PLACES, TUNE } from './fdata.js';
 import { hideCases } from './fcase.js';
-import { dressPlayer, dressUp, emptyCmd, remember, stepAll } from './fsim.js';
-import { cleanCmd, holdCmd, isLocal, mergeCmd, packBody, packEvent, packSelf } from './fproto.js';
+import { dressHorde, dressPlayer, dressUp, emptyCmd, remember, stepAll } from './fsim.js';
+import { cleanCmd, holdCmd, isLocal, mergeCmd, packBody, packEvent, packFoe, packSelf } from './fproto.js';
 const FAR = { explode: 110, flash: 70, hit: EVENT_RANGE, kill: EVENT_RANGE };
-const ALL = new Set(['extractOpen', 'extractClose', 'generatorStart', 'powerOn', 'join', 'leave', 'ping', 'downed', 'revived']);
+const ALL = new Set([...GLOBAL_EVENTS, 'generatorStart', 'ping']);
 export function wants(ev, p, at, w = null) {
   if (isLocal(ev) || (ev.echo && ev.id === p.id)) return false;
   if (ev.to !== undefined) return ev.to === p.id;
   if (ALL.has(ev.type)) return true;
+  if (ID_EVENTS.has(ev.type)) return ev.id === p.id;
   if (ev.id === p.id || ev.by === p.id) return true;
   if (!Number.isFinite(ev.x) || !Number.isFinite(ev.y)) return false;
   if (w?.zoneGrid && zoneOf(w, ev.x, ev.y) !== zoneOf(w, at.x, at.y)) return !['heard', 'noise', 'step', 'door', 'shot'].includes(ev.type) && Boolean(w.linked?.(at, ev.x, ev.y, VIEW_RANGE));
@@ -24,15 +25,21 @@ export function wants(ev, p, at, w = null) {
   if (['heard', 'noise', 'step', 'door'].includes(ev.type)) return d <= Math.max(ev.r ?? 0, 8) * playerHearMul(ev.type === 'step' ? 'step' : ev.kind ?? 'door') + 1;
   return d <= (FAR[ev.type] ?? VIEW_RANGE);
 }
+const nextSeed = (seed) => (seed * 1103515245 + 12345) >>> 0;
+export const ROOMS = [...PLACES, ZOMBIE_MAP];
 export class FpsHost extends GameHost {
   constructor(opt) {
-    super({ map: PLACES[0], ...opt, mode: 'coop', squads: true, snapEvery: opt.snapEvery ?? SNAP_EVERY });
+    const horde = opt.map === ZOMBIE_MAP;
+    super({ map: PLACES[0], ...opt, mode: 'coop', squads: !horde, lobby: horde, leader: true, snapEvery: opt.snapEvery ?? (horde ? NET.hordeEvery : SNAP_EVERY) });
   }
   newRaid(seed) {
     super.newRaid(seed);
-    hideCases(this.world, this.seed);
-    dressUp(this.world, this.seed, { ...TUNE }, null);
     this.world.pve = true;
+    if (this.world.zm) dressHorde(this.world, this.seed, { ...TUNE });
+    else {
+      hideCases(this.world, this.seed);
+      dressUp(this.world, this.seed, { ...TUNE }, null);
+    }
     this.pristine = Uint8Array.from(this.world.map.block);
   }
   connect(send, close) {
@@ -100,6 +107,8 @@ export class FpsHost extends GameHost {
     this.ticks++;
     const w = this.world;
     const cmds = this.inputs();
+    if (this.phase === 'lobby') return this.tickLobby();
+    if (w.zm && !w.players.length && ![...this.sessions].some((s) => s.stage === 'play')) return this.newRaid(nextSeed(this.seed));
     if (!w.players.length) {
       w.tick++;
       w.time += DT;
@@ -113,8 +122,8 @@ export class FpsHost extends GameHost {
       for (const p of w.entities) if (p.kind === 'player' && p.dead) p.deadT += DT;
     }
     w.dirty.length = 0;
-    this.tickLobby();
-    if (w.time >= raidEndAt(w) + NEXT_RAID_DELAY) return this.nextRaid();
+    if (this.squads) this.tickLobby();
+    if (w.time >= (w.zm ? w.zm.overAt ?? Infinity : raidEndAt(w)) + NEXT_RAID_DELAY) return this.nextRaid();
     for (const e of w.out.splice(0)) if (!isLocal(e)) this.evBuf.push(e);
     for (const i of w.map.changes.splice(0)) this.mapBuf.add(i);
     if (this.ticks % this.snapEvery !== 0) return;
@@ -142,7 +151,7 @@ export class FpsHost extends GameHost {
       this.disconnect(s);
       s.close();
     }
-    this.newRaid((this.seed * 1103515245 + 12345) >>> 0);
+    this.newRaid(nextSeed(this.seed));
   }
   shownTo() {
     return true;
@@ -152,7 +161,16 @@ export class FpsHost extends GameHost {
     const { world } = this;
     delete s.b;
     delete s.ev;
-    s.fe = s.e.map((o) => packBody(world.byId.get(o.i)));
+    const full = [];
+    const fz = [];
+    for (const o of s.e) {
+      const z = world.zm ? packFoe(o, world.byId.get(o.i)) : null;
+      if (z) fz.push(z);
+      else full.push(o);
+    }
+    s.e = full;
+    if (fz.length) s.fz = fz;
+    s.fe = full.map((o) => packBody(world.byId.get(o.i)));
     s.fv = events.map(packEvent);
     const p = world.byId.get(sess.id) ?? sess.player;
     if (p && p.eye !== undefined) s.fm = packSelf(p);
@@ -168,7 +186,7 @@ export class FpsServer {
     this.restarts = 0;
     this.links = new Set();
     this.rooms = new Map();
-    for (const id of PLACES) this.open(id);
+    for (const id of ROOMS) this.open(id);
   }
   open(map) {
     const { code, name, hostKey } = this;
@@ -208,13 +226,13 @@ export class FpsServer {
         return this.done(link, { t: 'x', text: '房號不對' });
       }
       if (msg.t === 'info') return this.done(link, { t: 'i', v: GAME_VERSION, name: this.name, rooms: [...this.rooms.values()].map((h) => h.roomInfo()) });
-      const h = PLACES.includes(msg.room) ? this.rooms.get(msg.room) : null;
+      const h = ROOMS.includes(msg.room) ? this.rooms.get(msg.room) : null;
       const err = h ? h.resetRaid() : '沒有這張地圖';
       return this.done(link, { t: 'rs', ok: !err, text: err ?? `${MAPS[msg.room].name}重新開始了` });
     }
     if (msg.t !== 'hello') return this.done(link);
     this.links.delete(link);
-    link.host = this.rooms.get(PLACES.includes(msg.room) ? msg.room : PLACES[0]);
+    link.host = this.rooms.get(ROOMS.includes(msg.room) ? msg.room : PLACES[0]);
     link.sess = link.host.connect(link.send, link.close);
     link.host.message(link.sess, text);
   }

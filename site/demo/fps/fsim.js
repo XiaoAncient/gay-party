@@ -108,7 +108,9 @@ export function createSchool(seed, { tune = TUNE } = {}) {
   return dressUp(w, seed, tune, null, schoolRoof());
 }
 export function createZombies(seed, { tune = TUNE } = {}) {
-  const w = createRaid(seed, null, { map: ZOMBIE_MAP });
+  return dressHorde(createRaid(seed, null, { map: ZOMBIE_MAP }), seed, tune);
+}
+export function dressHorde(w, seed, tune) {
   w.zm.only = ONLY;
   w.horde = true;
   return dressUp(w, seed, tune, null, asylumRoof(w.map));
@@ -157,6 +159,9 @@ export function dressPlayer(p) {
     cycle: 0, switchT: 0, load: null, pressing: false, fed: 0, halt: false, backed: false, fired: null, aim: 0, held: heldKey(p), was: null,
     kick: 0, kickV: 0, kickYaw: 0, kickYawV: 0, push: 0, pushV: 0, kickW: 15, rise: [0, 0], turn: [0, 0],
   });
+}
+export function standUp(p) {
+  return Object.assign(dressPlayer(p), { deadT: 0, death: null, laid: false, swing: null, show: null, lunge: null, helping: false });
 }
 export function dress(e) {
   if (Object.hasOwn(e, 'yaw')) return e;
@@ -543,6 +548,7 @@ export function stepBody(w, p, c, move) {
       w.out.push({ type: 'dummy', to: p.id, cls });
     }
   }
+  if (p.pinned || p.hooked) c = { ...c, jump: false };
   const yaw = Number.isFinite(c.yaw) ? c.yaw : p.angle;
   if (Number.isFinite(c.pitch)) p.pitch = clamp(c.pitch, -PITCH_MAX, PITCH_MAX);
   if (c.lamp) {
@@ -1007,6 +1013,7 @@ function translate(w) {
     const e = w.byId.get(v.id);
     if (v.type === 'zsummon' && e) e.castAt = w.time;
     if (v.type === 'zscream' && e) e.screamAt = w.time;
+    if (v.type === 'zrespawn' && e) standUp(e);
     if (v.type === 'muzzle') fired(w, v, e);
     else if (v.type === 'hit') struck(w, v, e);
     else if (v.type === 'death') died(w, v, e);

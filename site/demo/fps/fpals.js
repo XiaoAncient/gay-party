@@ -14,7 +14,7 @@ export function helpText(w) {
   if (p.dead || p.result) return null;
   if (p.downed) {
     const left = Math.ceil(p.downed.t);
-    return p.downed.revive > 0 ? { text: `隊友正在扶你起來　剩 ${left} 秒`, k: p.downed.revive } : { text: `你倒地了，等隊友來扶　剩 ${left} 秒`, k: 0 };
+    return p.downed.revive > 0 ? { text: `隊友正在扶你起來　剩 ${left} 秒`, k: p.downed.revive } : { text: `你倒地了，${w.horde ? '左鍵用手槍還擊，' : ''}等隊友來扶　剩 ${left} 秒`, k: 0 };
   }
   const mate = downedMateNear({ ...w, players: [p, ...(w.pals ?? [])] }, p);
   if (!mate) return null;
@@ -58,7 +58,7 @@ export class Pals {
   show(w, v = null) {
     this.set('on', Boolean(w), (on) => (this.root.hidden = !on));
     this.set('see', Boolean(w && v?.spect), (on) => document.body.classList.toggle('spect', on));
-    this.set('laid', Boolean(w?.player.downed), (on) => document.body.classList.toggle('laid', on));
+    this.set('laid', Boolean(w?.player.downed && !w.horde), (on) => document.body.classList.toggle('laid', on));
     if (!w) return;
     const p = w.player;
     const here = new Set();
@@ -88,7 +88,7 @@ export class Pals {
     this.set('team', mates.map((m) => `${m.name}|${m.color}|${Math.round(m.hp * 50)}|${m.state}`).join('\n'), () => {
       this.team.replaceChildren(...mates.map((m) => {
         const row = make(`mate s${m.state}`);
-        const name = make('who', `${m.name}${STATE[m.state] ? `　${STATE[m.state]}` : ''}`);
+        const name = make('who', `${m.name}${STATE[m.state] ? `　${STATE[m.state]}` : ''}${w.horde && m.state === 2 ? '，下一回合回來' : ''}`);
         name.style.color = css(m.color);
         const bar = make('bar');
         const fill = document.createElement('i');
@@ -108,7 +108,7 @@ export class Pals {
       this.bar.firstChild.style.width = `${h.k * 100}%`;
     }
     this.set('hurt', Boolean(p.downed), (on) => this.down.classList.toggle('bad', on));
-    this.set('spect', v.spect ? (w.watch ? `正在看　${w.watch.name}${w.watch.down ? '（倒地了）' : ''}　生命 ${Math.ceil(w.watch.hp)}/${Math.round(w.watch.max)}\nA、D 換人　Esc 離開` : '沒有隊友可以看了\nEsc 離開') : '', (s) => {
+    this.set('spect', v.spect ? (w.watch ? `正在看　${w.watch.name}${w.watch.down ? '（倒地了）' : ''}　生命 ${Math.ceil(w.watch.hp)}/${Math.round(w.watch.max)}\nA、D 換人　${w.horde ? '下一回合開始你就回來' : 'Esc 離開'}` : w.horde ? '下一回合開始你就回來' : '沒有隊友可以看了\nEsc 離開') : '', (s) => {
       this.watch.hidden = !s;
       this.watch.textContent = s;
     });

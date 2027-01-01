@@ -40,14 +40,15 @@ export function climbing(w, e) {
     e.climbK = k;
     const up = Math.min(1, Math.sin(Math.PI * k) * 1.35);
     to = crawler ? 0.24 * up - ZOMB.hang * (1 - up) : ZOMB.sill * up;
-    if (!crawler) {
-      const low = perched(k);
-      e.hunch = SHAPES[e.type].hunch[0].map((v, i) => v + (ZOMB.perch[i] - v) * low);
-    }
+    if (!crawler) e.hunch = climbHunch(e.type, k);
   } else if (crawler && e.zstate === 'tear') to = -ZOMB.hang;
   if (crawler) e.down = e.prone = e.zstate !== 'tear' && e.zstate !== 'climb';
   e.lift = was + (to - was) * (1 - Math.exp(-(e.zstate === 'climb' ? 30 : 12) * DT));
   if (Math.abs(e.lift) < 0.004) e.lift = 0;
+}
+export function climbHunch(type, k) {
+  const low = perched(k);
+  return SHAPES[type].hunch[0].map((v, i) => v + (ZOMB.perch[i] - v) * low);
 }
 export const boardsOf = (w, q) => Math.max(0, boardsAt(w.map.getBlock(q.x, q.y)));
 export const isWindow = (b) => b >= B.BOARDS_0 && b <= B.BOARDS_6;

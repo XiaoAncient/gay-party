@@ -3,6 +3,7 @@ import { BOX_SPOTS } from '../../src/data/asylum.js';
 import { buildWell } from './fwell.js';
 import { floorOf, hop, liftAt, nearWell } from './fstack.js';
 import { BORDER, CHUNK, PROP_SIZE, STYLE, buildChunk, groundMap, lightField } from './fgeo.js';
+import { CROWD, levelOf, merge, packBones, shrink } from './fcrowd.js';
 import { basis, Geo, GUNTEX, LEAVES, MATS, STRIDE } from './fshape.js';
 import { LOOK, SHADERS } from './fshader.js';
 import { PROP, PROPS, buildProps } from './fplants.js';
@@ -123,6 +124,7 @@ export class View {
     this.empty = gl.createVertexArray();
     const models = assets['models.json'] ? readModels(assets['models.json']) : null;
     this.models = models;
+    Object.assign(this, { rough: {}, small: {}, herd: new Map(), boneBuf: new Float32Array(CROWD.bones * 16) });
     this.parts = {};
     const one = (fn, n = 4000) => {
       const g = new Geo(n);
@@ -766,11 +768,38 @@ export class View {
       for (const [k, l] of Object.entries(list)) {
         if (body && lod === 1) this.boxes[`${head}.${k}`] = sizeOf(l[0].geo);
         this.parts[`${head}.${k}${lod > 1 ? '~' : ''}`] = l.map((q) => this.mesh(q.geo, q.tex));
+        if (body && lod > 1) this.rough[`${head}.${k}`] = l[0].geo.data().slice();
       }
     }
     Geo.lod = 1;
     if (!this.parts[name]) throw new Error(`沒有這個零件：${name}`);
     return (lo && this.parts[`${name}~`]) || this.parts[name];
+  }
+  drawHerd(m) {
+    const { gl } = this;
+    const mine = m.list.filter(([name]) => name.startsWith('man.') || this.rough[name] || BEASTS[name.split('.')[0]]).slice(0, CROWD.bones);
+    const key = mine.map((q) => q[0]).join();
+    let h = this.herd.get(key);
+    if (!h) {
+      const { data, bone, n } = merge(mine.map(([name]) => {
+        if (!this.rough[name]) this.wear(name, true);
+        return (this.small[name] ??= shrink(this.rough[name]));
+      }));
+      h = this.mesh({ data: () => data, n }, 'mats');
+      h.bone = gl.createBuffer();
+      gl.bindVertexArray(h.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, h.bone);
+      gl.bufferData(gl.ARRAY_BUFFER, bone, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(7);
+      gl.vertexAttribPointer(7, 1, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+      this.herd.set(key, h);
+    }
+    this.useTex('mats');
+    this.set({ bones: packBones(mine, m.off, this.boneBuf), skin: 1, grime: 0.4 });
+    this.drawMesh(h);
+    this.set({ skin: 0, grime: 0 });
+    return m.list.filter((q) => !mine.includes(q));
   }
   render(v) {
     const { gl, w, canvas, q } = this;
@@ -831,7 +860,7 @@ export class View {
       const dy = e.y + off[2] - eye[2];
       const d = Math.hypot(dx, dy);
       const see = Math.abs(pitch) > 0.7 || d < 3 || dx * Math.cos(yaw) + dy * Math.sin(yaw) >= Math.cos(half) * d - 2;
-      if (d > v.far || (!see && d > 45)) continue;
+      if (d > v.far || (!see && (d > 45 || (e.horde && !e.dead && !e.zboss && !e.burn && !e.aflame)))) continue;
       const out = new Parts();
       const S = this.stateOf(e);
       const bones = drawScav(out, e, v.alpha, S.anim);
@@ -839,6 +868,11 @@ export class View {
       S.show = S.show === undefined || e.dead ? show : S.show + (show - S.show) * (1 - Math.exp(-7 * v.dt));
       this.men.push({ show: S.show, list: out.list, off, e, bones, wounds: S.wounds, d, see, lo: d > 22 * this.zoom, sky: this.lightAt(e) });
     }
+    if (w.horde) [...this.men].sort((a, b) => a.d - b.d).forEach((m, i) => {
+      if (!m.e.horde || m.e.zboss || m.e.ot) return;
+      const k = levelOf(i, m.d, this.zoom);
+      Object.assign(m, { lo: k > 0, herd: k > 1 });
+    });
     this.things = this.lying(v, eye);
     const zone = this.zone ? w.zones[this.zone - 1] : null;
     const layer = zone ? 1 : 0;
@@ -902,7 +936,8 @@ export class View {
     for (const m of this.men) {
       if (!m.see || m.show < 0.97) continue;
       this.set({ skyMul: m.sky, shine: m.bones.fx?.shine ?? SHINE });
-      this.drawParts(m.list, shifted(m.off), m.lo, this.gore ? m.wounds : null);
+      const list = m.herd ? this.drawHerd(m) : m.list;
+      if (list.length) this.drawParts(list, shifted(m.off), m.lo, this.gore ? m.wounds : null);
     }
     this.set({ shine: SHINE });
     for (const g of this.gibs) {

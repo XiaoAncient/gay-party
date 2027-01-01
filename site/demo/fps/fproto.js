@@ -70,9 +70,56 @@ function cleanAtt(v) {
   for (const i of v.slice(0, ATT_SLOTS.length)) if (Number.isInteger(i) && ATTS[i]) out[ATTACHMENTS[ATTS[i]].slot] = ATTS[i];
   return Object.keys(out).length ? out : null;
 }
+const ZSTATES = ['in', 'out', 'tear', 'climb'];
+const ACTS = ['present', 'howl', 'stomp', 'cast', 'spit', 'aim', 'throw', 'pull', 'reach', 'hug', 'coil', 'leap', 'land', 'scream'];
+const r2 = (v) => r(v, 100);
+function packHorde(e) {
+  if (!e.horde) return 0;
+  const k = e.climbK ?? null;
+  const a = e.act ? ACTS.indexOf(e.act[0]) : -1;
+  const z = Math.max(0, ZSTATES.indexOf(e.zstate));
+  const lift = r2(e.lift ?? 0);
+  return z || lift || a >= 0 ? [z, z ? e.win ?? -1 : -1, k === null ? -1 : r2(k), lift, a, a >= 0 ? r2(e.act[1] ?? 0) : 0] : 0;
+}
+const IN = { zstate: 'in', win: null, climbK: null, lift: 0, act: null };
+function cleanHorde(v) {
+  if (!Array.isArray(v)) return IN;
+  return {
+    zstate: ZSTATES[v[0]] ?? 'in', win: Number.isInteger(v[1]) && v[1] >= 0 && v[1] < 64 ? v[1] : null, climbK: v[2] >= 0 ? num(v[2], 0, 1) : null,
+    lift: num(v[3], -2, 4), act: ACTS[v[4]] ? [ACTS[v[4]], num(v[5], 0, 60)] : null,
+  };
+}
+const KINDS = Object.keys(ENEMIES);
+const PLAIN = new Set(['i', 'k', 'x', 'y', 'a', 's', 't', 'w', 'bn', 'bt', 'vo', 'ck', 'sp', 'lp', 'gb', 'os', 'oh']);
+const c100 = (v) => Math.round(v * 100);
+export function packFoe(o, e) {
+  if (!e?.horde || o.d || o.w) return null;
+  for (const k in o) if (!PLAIN.has(k)) return null;
+  const on = [o.s === 'c', o.s === 'q', o.bn === 1, o.vo === 1, o.ck === 1, o.sp === 1, o.gb === 1, o.os === 1, e.prone, e.down, e.hot];
+  const z = packHorde(e);
+  const out = [o.i, KINDS.indexOf(e.type), c100(o.x), c100(o.y), c100(Math.atan2(Math.sin(o.a), Math.cos(o.a))), on.reduce((n, v, i) => n + (v ? 1 << i : 0), 0) + (o.lp ?? 0) * 2048, o.bt === undefined ? 0 : c100(o.bt) + 1, o.oh ?? -1];
+  if (z) out.push(z[0], z[1], c100(z[2]), c100(z[3]), z[4], c100(z[5]));
+  else if (o.oh === undefined) out.length = o.bt === undefined ? 6 : 7;
+  return out;
+}
+export function readFoe(v) {
+  if (!Array.isArray(v) || v.length < 6 || v.length > 14 || !v.every(Number.isInteger) || !KINDS[v[1]]) return null;
+  const on = (i) => (v[5] & (1 << i)) !== 0;
+  const o = { i: v[0], k: 'n', x: v[2] / 100, y: v[3] / 100, a: v[4] / 100, t: KINDS[v[1]] };
+  if (on(0) || on(1)) o.s = on(0) ? 'c' : 'q';
+  ['bn', 'vo', 'ck', 'sp', 'gb', 'os'].forEach((k, i) => on(i + 2) && (o[k] = 1));
+  if ((v[5] >> 11) & 3) o.lp = (v[5] >> 11) & 3;
+  if (v[6] > 0) o.bt = (v[6] - 1) / 100;
+  if (v[7] >= 0) o.oh = v[7];
+  const b = {
+    id: v[0], prone: on(8), down: on(9), hot: on(10), lamp: false, crouching: false, reloadEmpty: false, helping: false, leanOff: 0, hop: 0, reloadT: 0, reloadDur: 1, heed: on(10) ? 1 : 0,
+    using: null, show: null, att: null, horde: cleanHorde(v.length > 8 ? [v[8], v[9], v[10] / 100, v[11] / 100, v[12], v[13] / 100] : 0),
+  };
+  return { o, b };
+}
 export function packBody(e) {
   const on = [e.prone, e.down || (e.kind === 'player' && e.prone), e.hot, e.lamp, e.crouching, e.reloadEmpty, Boolean(e.reviving)];
-  const out = [e.id, on.reduce((n, v, i) => n + (v ? 1 << i : 0), 0), r(e.leanOff ?? 0), r(e.hop ?? 0), r(Math.max(0, e.reloadT ?? 0)), r(e.reloadDur ?? 1), r(e.heed ?? 0), e.using && USES.includes(e.using.id) ? [index(USES, e.using.id), r(e.using.t), r(e.using.total)] : 0, e.show ? packShow(e.show) : 0, packAtt(e)];
+  const out = [e.id, on.reduce((n, v, i) => n + (v ? 1 << i : 0), 0), r(e.leanOff ?? 0), r(e.hop ?? 0), r(Math.max(0, e.reloadT ?? 0)), r(e.reloadDur ?? 1), r(e.heed ?? 0), e.using && USES.includes(e.using.id) ? [index(USES, e.using.id), r(e.using.t), r(e.using.total)] : 0, e.show ? packShow(e.show) : 0, packAtt(e), packHorde(e)];
   if (e.dead) {
     const d = e.death;
     out.push(r(e.deadT ?? 0), d ? [index(DEATHS, d.type), r(d.yaw), r(d.from), d.side, index(PARTS, d.part), d.gone.map((g) => index(PARTS, g))] : null);
@@ -90,9 +137,10 @@ export function cleanBody(v) {
   out.using = Array.isArray(u) && USES[u[0]] && u[2] > 0 ? { id: USES[u[0]], t: num(u[1], 0, 60), total: num(u[2], 0.1, 60, 1) } : null;
   out.show = cleanShow(v[8]);
   out.att = cleanAtt(v[9]);
-  if (v.length > 10) {
-    const d = Array.isArray(v[11]) ? v[11] : [];
-    out.deadT = num(v[10], 0, 9999);
+  out.horde = cleanHorde(v[10]);
+  if (v.length > 11) {
+    const d = Array.isArray(v[12]) ? v[12] : [];
+    out.deadT = num(v[11], 0, 9999);
     out.death = {
       type: DEATHS[d[0]] ?? 'back', yaw: num(d[1], -7, 7), from: num(d[2], -7, 7), side: d[3] === -1 ? -1 : 1, part: PARTS[d[4]] ?? 'torso',
       gone: (Array.isArray(d[5]) ? d[5].slice(0, 4) : []).map((i) => PARTS[i]).filter((g) => g && g !== 'torso'),
@@ -103,13 +151,14 @@ export function cleanBody(v) {
 const MINE = [['stanceT', 0, 5], ['lean', -1, 1], ['hop', 0, 5], ['hopV', -30, 30], ['eye', 0, 3], ['eyeV', -30, 30], ['switchT', 0, 5]];
 const VAULT = ['t', 'x0', 'y0', 'x1', 'y1', 'h'];
 export function packSelf(p) {
-  return [(p.prone ? 1 : 0) | (p.lamp ? 2 : 0), ...MINE.map(([k]) => r5(p[k])), p.vault ? VAULT.map((k) => r5(p.vault[k])) : 0, p.swing ? r5(p.swing.t) : -1];
+  return [(p.prone ? 1 : 0) | (p.lamp ? 2 : 0), ...MINE.map(([k]) => r5(p[k])), p.vault ? VAULT.map((k) => r5(p.vault[k])) : 0, p.swing ? r5(p.swing.t) : -1, p.zearned ?? 0];
 }
 export function cleanSelf(v, w) {
   if (!Array.isArray(v) || !Number.isInteger(v[0])) return null;
   const out = { prone: (v[0] & 1) !== 0, lamp: (v[0] & 2) !== 0, vault: null };
   MINE.forEach(([k, a, b], i) => (out[k] = num(v[i + 1], a, b)));
   out.swingT = num(v[MINE.length + 2], -1, 10, -1);
+  out.zearned = num(v[MINE.length + 3], 0, 9999999);
   const u = v[MINE.length + 1];
   if (Array.isArray(u) && u.length === 6 && u.every(Number.isFinite)) {
     out.vault = Object.fromEntries(VAULT.map((k, i) => [k, num(u[i], 0, k[0] === 'x' ? w.map.w : k[0] === 'y' ? w.map.h : 5)]));

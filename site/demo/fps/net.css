@@ -10,7 +10,7 @@
 #netbox .servers { display: grid; gap: 8px; margin: 12px 0; }
 #netbox .server { padding: 10px 12px 12px; background: #2c2f27; border: 3px solid var(--ink); }
 #netbox .head { font-weight: 900; color: #fff6da; }
-#netbox .state { font-size: 14px; color: #d8cba4; margin-bottom: 8px; }
+#netbox .state { white-space: pre-line; font-size: 14px; color: #d8cba4; margin-bottom: 8px; }
 #netbox .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 #netbox .btns button { padding: 5px 14px; font-size: 14px; }
 #netbox .btns .go { color: var(--ink); background: var(--gold); font-weight: 900; }

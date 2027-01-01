@@ -323,7 +323,7 @@ function cast(world, e, k, t) {
       ot.marks.push({ k: 'crash', x: at.x, y: at.y, x2: at.x, y2: at.y, r: OT.crash.r, t: 0, dur, w: dur });
     }
   } else if (k === 'harmony') {
-    if (world.coop && live.length >= 2) {
+    if (world.coop && !world.pve && live.length >= 2) {
       ot.ff = OT.harmony.dur;
       ff = true;
     } else {
