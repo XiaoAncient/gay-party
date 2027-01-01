@@ -197,9 +197,11 @@ export const FX = {
   boomfar: [2, 3.4], head: [3, 0.88], plate: [2, 0.66], open: [2, 0.4], shut: [2, 0.29], swing: [3, 0.6],
   moan: [3, 0.95], growl: [3, 0.87], whine: [2, 1.5],
   boom: [2, 2.5], wall: [3, 0.33], zfound: [3, 0.78], zdead: [3, 1.55],
+  bare: [3, 0.42], vest: [3, 0.4], stop: [3, 0.62], stab: [3, 0.32], bark: [3, 0.52],
 };
+export const PELLETS = { gap: 0.04, wall: 3 };
 export const BOOM_FAR = 30;
-export const CALLS = { zombie: { idle: 'moan', alert: 'zfound', death: 'zdead' }, dog: { alert: 'growl', death: 'whine' } };
+export const CALLS = { zombie: { idle: 'moan', alert: 'zfound', death: 'zdead' }, dog: { bark: 'bark', alert: 'growl', death: 'whine' } };
 export const RIPPLE = {
   max: 24, fuzz: 0.1, step: 0.7, life: 1.2, height: 0.9, edge: 34,
   loud: ['gun', 'shout', 'shriek', 'bark', 'explosion', 'roar'],

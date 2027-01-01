@@ -9,7 +9,7 @@ import { streetPos } from './fstack.js';
 import { isNeedle } from '../../src/sim/stims.js';
 import { linesOf, lineText } from '../../src/data/voices.js';
 import { ENEMIES } from '../../src/data/enemies.js';
-import { BOOM_FAR, CALLS, DOORS, DRAW, FX, MOTOR, OT_PITCH, RELOAD, SAY, STEP } from './fdata.js';
+import { BOOM_FAR, CALLS, DOORS, DRAW, FX, MOTOR, OT_PITCH, PELLETS, RELOAD, SAY, STEP } from './fdata.js';
 import { visitors } from './fcity.js';
 import { pressPlan } from './fhold.js';
 import { pressTime } from './fmodel.js';
@@ -776,8 +776,12 @@ export class Sfx {
     this.noise(0.5, 0.1, 1500, { type: 'bandpass', q: 1.1, rise: 0.2, to: 900, wet: 0.02 });
     this.noise(0.55, 0.08, 800, { type: 'bandpass', q: 0.9, rise: 0.12, to: 500, when: 0.5, wet: 0.02 });
   }
-  armor(e, o) {
+  armor(e, o, hide = false) {
     const k = e.head ? 1.3 : 1;
+    if (!e.head) {
+      const name = e.ar === 0 || (hide && (e.ar === 1 || e.ar === 2)) ? 'bare' : e.ar === 1 || e.ar === 2 ? 'vest' : e.ar === 3 ? 'plate' : e.ar >= 4 ? 'stop' : null;
+      if (name && this.fx(name, o)) return true;
+    }
     if (e.ar === 2) {
       this.noise(0.07, 0.45, 1400 * k, { ...o, type: 'bandpass', q: 2 });
       this.tone(420 * k, 170 * k, 0.08, 0.16, { ...o, type: 'square' });
@@ -787,6 +791,16 @@ export class Sfx {
       this.tone(2700 * k, 1500 * k, 0.3, 0.26, { ...o, type: 'triangle' });
       this.tone(3500 * k, 3000 * k, 0.09, 0.1, o);
     }
+    return false;
+  }
+  crowded(key, max = 1) {
+    const now = this.ctx.currentTime;
+    const q = ((this.lately ??= new Map()).get(key) ?? []).filter((t) => now - t < PELLETS.gap);
+    const full = q.length >= max;
+    if (!full) q.push(now);
+    this.lately.set(key, q);
+    if (this.lately.size > 64) this.lately.clear();
+    return full;
   }
   onEvent(e, w) {
     if (!this.ctx || (e.echo && e.me)) return;
@@ -855,19 +869,30 @@ export class Sfx {
       }
     } else if (e.type === 'step') {
       this.step(e);
-    } else if (e.type === 'impact') this.fx('wall', { at, far: 45 }) || this.noise(0.08, 0.22, 3000, { at, far: 45 });
+    } else if (e.type === 'impact') this.crowded('wall', PELLETS.wall) || this.fx('wall', { at, far: 45 }) || this.noise(0.08, 0.22, 3000, { at, far: 45 });
     else if (e.type === 'hit') {
       const o = e.me ? {} : { at, far: 60 };
       if (e.fire) return;
-      this.armor(e, o);
-      if (e.melee && (e.mine || e.me)) {
-        this.tone(150, 55, 0.12, 0.35);
-        this.noise(0.08, 0.3, 700);
+      if (e.melee) {
+        const who = w.byId.get(e.by);
+        const dull = ENEMIES[who?.type]?.beast || ITEMS[who?.melee?.id]?.type === 'wrench';
+        if (dull || !this.fx('stab', o)) {
+          if (e.mine || e.me) {
+            this.tone(150, 55, 0.12, 0.35);
+            this.noise(0.08, 0.3, 700);
+          }
+          if (!e.me) this.noise(0.07, 0.5, 1200, o);
+        }
+        if (e.mine && e.crit) this.tone(1900, 900, 0.16, 0.22, { type: 'triangle' });
+        return;
       }
-      if (e.me || e.bounced) return;
+      if (e.ar >= 0 && this.crowded(`hit${e.id}${e.head ? 'h' : e.ar}`)) return;
+      const done = !(e.dummy && e.ar === 0) && this.armor(e, o, Boolean(ENEMIES[w.byId.get(e.id)?.type]?.beast));
+      if (e.mine && e.crit && !e.head && !e.bounced) this.tone(1900, 900, 0.16, 0.22, { type: 'triangle' });
+      if (done || e.me || e.bounced) return;
       if (e.dummy) return void this.noise(0.09, 0.5, 520, { ...o, type: 'bandpass', q: 1.6 });
       if (e.head && this.fx('head', o)) return;
-      if (e.mine && (e.head || e.crit)) this.tone(1900, 900, 0.16, 0.22, { type: 'triangle' });
+      if (e.mine && e.head) this.tone(1900, 900, 0.16, 0.22, { type: 'triangle' });
       this.noise(0.07, 0.5, e.head ? 5000 : 1200, o);
     } else if (e.type === 'hurt') this.tone(150, 60, 0.18, e.fire ? 0.15 : 0.5);
     else if (e.type === 'armorBreak') {
@@ -1148,7 +1173,7 @@ export class Sfx {
   animal(e, w) {
     const at = { x: e.x, y: e.y, z: 0.7 };
     const kind = w.byId.get(e.id)?.type;
-    if (e.kind === 'bark') for (const when of [0, rnd(0.15, 0.22)]) this.beast('dog', 'bark', at, 60, 1, when);
+    if (e.kind === 'bark') for (const when of this.buf.fx_bark_1 ? [0] : [0, rnd(0.15, 0.22)]) this.beast('dog', 'bark', at, 60, 1, when);
     else if (e.kind === 'groan') this.beast(ENEMIES[kind]?.beast ? kind : 'zombie', 'idle', at, 32);
     else if (e.kind === 'roar') {
       this.beast(BEASTS[kind] ? kind : 'bear', 'alert', at, e.r ?? 34, 1.2);
