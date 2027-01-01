@@ -855,7 +855,7 @@ export class Sfx {
       }
     } else if (e.type === 'step') {
       this.step(e);
-    } else if (e.type === 'impact') this.noise(0.08, 0.22, 3000, { at, far: 45 });
+    } else if (e.type === 'impact') this.fx('wall', { at, far: 45 }) || this.noise(0.08, 0.22, 3000, { at, far: 45 });
     else if (e.type === 'hit') {
       const o = e.me ? {} : { at, far: 60 };
       if (e.fire) return;
@@ -1243,11 +1243,13 @@ export class Sfx {
   boom(at) {
     const o = { at, far: 160 };
     if (Math.hypot(at.x - this.me.x, at.y - this.me.y) >= BOOM_FAR && this.fx('boomfar', o)) return;
-    this.noise(0.05, 1, 2500, { ...o, type: 'highpass', rise: 0.0008 });
-    this.noise(1, 1, 2500, { ...o, to: 200 });
-    this.noise(1.8, 0.7, 260, { ...o, rise: 0.04 });
-    this.tone(70, 24, 1.1, 1, o);
-    this.tone(110, 40, 0.4, 0.3, { ...o, type: 'sawtooth' });
+    if (!this.fx('boom', o)) {
+      this.noise(0.05, 1, 2500, { ...o, type: 'highpass', rise: 0.0008 });
+      this.noise(1, 1, 2500, { ...o, to: 200 });
+      this.noise(1.8, 0.7, 260, { ...o, rise: 0.04 });
+      this.tone(70, 24, 1.1, 1, o);
+      this.tone(110, 40, 0.4, 0.3, { ...o, type: 'sawtooth' });
+    }
     for (let i = 0; i < 6; i++) this.noise(0.03, 0.3, rnd(1500, 4000), { at, far: 40, type: 'bandpass', q: 2, when: rnd(0.25, 0.9) });
     const d = Math.hypot(at.x - this.me.x, at.y - this.me.y);
     if (d < 14) this.duck(0.15 + d / 20, 0.5, 0.5);
