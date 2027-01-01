@@ -193,7 +193,9 @@ function keep(now = false) {
 }
 let invited = false;
 function goHome(note = '') {
-  enter(createSafe(profile, randomSeed(), { tune, cls: dummy }));
+  const p = w?.player;
+  const from = w && (w.test || w.horde || w.school || p?.result?.extracted || (p && !p.dead && !p.result)) ? 'door' : 'bed';
+  enter(createSafe(profile, randomSeed(), { tune, cls: dummy, from }));
   const s = note || (online?.invite && !invited ? `朋友在等你：走到有綠色牌子的門按 F，選「組隊一起進去」（房號 ${online.invite}）` : greeting(profile, homeNote));
   invited = true;
   homeNote = '';
@@ -362,7 +364,7 @@ function newGame() {
     profile = load(null);
     profile.money = num('money', profile.money);
     for (const s of (q.get('up') ?? '').split(',').filter(Boolean)) profile.upgrades[s.split(':')[0]] = Number(s.split(':')[1]);
-    w = createSafe(profile, num('seed', 7), { tune, cls: num('cls', dummy) });
+    w = createSafe(profile, num('seed', 7), { tune, cls: num('cls', dummy), from: q.get('from') ?? 'bed' });
     if (q.has('x')) Object.assign(w.player, { x: num('x', 0), y: num('y', 0), px: num('x', 0), py: num('y', 0) });
   } else {
     const map = PLACES.includes(q.get('map')) ? q.get('map') : PLACES[0];
