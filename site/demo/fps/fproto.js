@@ -181,7 +181,7 @@ const S = {
   noise: { id: 'id', kind: 'sound', x: 'pos', y: 'pos', r: 'r', echo: 'b', dz: 'dz' },
   step: { id: 'id', x: 'pos', y: 'pos', how: 'how', r: 'r', beast: 'foe', floor: 'tile', bush: 'b', echo: 'b', dz: 'dz' },
   portal: { id: 'id', kind: 'way' },
-  door: { id: 'id', x: 'pos', y: 'pos', echo: 'b', dz: 'dz' },
+  door: { id: 'id', x: 'pos', y: 'pos', shut: 'b', echo: 'b', dz: 'dz' },
   ease: { id: 'id', x: 'pos', y: 'pos', on: 'b' },
   reload: { id: 'id', gun: 'gun!', x: 'pos', y: 'pos', n: 'shells', dur: 'dur', empty: 'b', press: 'b' },
   round: { id: 'id', gun: 'gun!', x: 'pos', y: 'pos', back: 'b' },

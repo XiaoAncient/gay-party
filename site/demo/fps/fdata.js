@@ -193,6 +193,12 @@ export const STEP = {
   other: 0.95,
   creak: { [7]: 0.45, [3]: 0.12 },
 };
+export const FX = {
+  boomfar: [2, 3.4], head: [3, 0.88], plate: [2, 0.66], open: [2, 0.4], shut: [2, 0.29], swing: [3, 0.6],
+  moan: [3, 0.95], growl: [3, 0.87], whine: [2, 1.5],
+};
+export const BOOM_FAR = 30;
+export const CALLS = { zombie: { idle: 'moan' }, dog: { alert: 'growl', death: 'whine' } };
 export const RIPPLE = {
   max: 24, fuzz: 0.1, step: 0.7, life: 1.2, height: 0.9, edge: 34,
   loud: ['gun', 'shout', 'shriek', 'bark', 'explosion', 'roar'],

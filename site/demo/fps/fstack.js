@@ -272,6 +272,7 @@ export function echo(w, n) {
   const send = (s, f, x, y, r, from) => {
     if (r < CLIMB.faint) return;
     const m = emitNoise(w, s.at[f].x + x, s.at[f].y + y, r, n.kind, n.sourceId, true);
+    if (n.kind === 'door') m.shut = w.map.getBlock(Math.floor(n.x), Math.floor(n.y)) === B.DOOR;
     m.dz = (from - f) * s.floor;
   };
   if (here) {
