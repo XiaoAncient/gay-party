@@ -5,9 +5,7 @@ export function trapTick() {
 export function braceMul() {
   throw new Error('網頁版沒有 braceMul');
 }
-export function armMul() {
-  throw new Error('網頁版沒有 armMul');
-}
+export const armMul = () => 1;
 export function toolBlock() {
   throw new Error('網頁版沒有 toolBlock');
 }

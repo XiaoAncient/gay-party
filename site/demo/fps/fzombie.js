@@ -6,9 +6,8 @@ import { DT, SHAPES, ZOMB } from './fdata.js';
 import { perched } from './fhorde.js';
 export const zGun = (id) => Boolean(ITEMS[id]?.zombieOnly);
 const SKIP = Object.keys(ITEMS).filter(zGun);
-const SOON = new Set(['zpower', 'zperk', 'zpap', 'zturret', 'ztrap']);
-export const soon = (t) => SOON.has(t?.kind) || (t?.kind === 'zbuy' && zGun(t.weapon));
-export const ONLY = { types: ['zombie', 'runner', 'crawler'], specials: ['dogs'], boss: false, ot: false, skip: SKIP, off: soon };
+export const soon = (t) => t?.kind === 'zbuy' && zGun(t.weapon);
+export const ONLY = { boss: false, ot: false, skip: SKIP, off: soon };
 export function asylumRoof(map) {
   const roof = new Uint8Array(map.w * map.h);
   const { x, y, w, h } = ASYLUM_BOX;

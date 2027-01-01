@@ -28,16 +28,16 @@ export class Fallen {
   reset() {
     Object.assign(this, { t: 0, stow: 0, lay: 0, crawl: 0, walk: 0, rev: 0, help: 0, done: 0, roll: 0, rollV: 0 });
   }
-  step(p, moved, dt, busy = false) {
+  step(p, moved, dt, busy = false, armed = false) {
     const down = Boolean(p.downed) && !p.dead;
     const helping = !down && !p.dead && p.reviveFrac > 0;
-    const hands = down || (helping && !busy);
+    const hands = (down && !armed) || (helping && !busy);
     if (down && this.t === 0) this.rollV = DOWN.jolt;
     this.t = down ? this.t + dt : 0;
     if (hands) this.stow = clamp(this.stow + dt / DOWN.stow);
     else if (this.lay <= 0 && this.help <= 0) this.stow = p.dead ? 0 : clamp(this.stow - dt / DOWN.stow);
     const ready = this.stow >= 1;
-    this.lay = clamp(this.lay + (down ? (ready ? dt / DOWN.hands : 0) : -dt / DOWN.up));
+    this.lay = clamp(this.lay + (down && !armed ? (ready ? dt / DOWN.hands : 0) : -dt / DOWN.up));
     this.help = clamp(this.help + (helping && !busy ? (ready ? dt / DOWN.kneel : 0) : -dt / DOWN.up));
     const near = (k, to, w) => (this[k] += (to - this[k]) * (1 - Math.exp(-w * dt)));
     near('crawl', down && dt > 0 && moved / dt > 0.15 ? 1 : 0, 10);

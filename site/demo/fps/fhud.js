@@ -16,7 +16,8 @@ import { PLAYER } from '../../src/config.js';
 import { InkMap } from './fmap.js';
 import { bearing } from './fwatch.js';
 import { gunOf, placeName, spreadOf } from './fsim.js';
-import { roundText, zombiePrompt, zombieToast } from './fzhud.js';
+import { roundText, stuckText, zombiePrompt, zombieToast } from './fzhud.js';
+import { PAP } from '../../src/sim/stats.js';
 import { ZM } from '../../src/sim/zombies.js';
 import { LOW, SAY, SCHOOL } from './fdata.js';
 import { PING_STYLE } from '../../src/render/pings.js';
@@ -27,9 +28,9 @@ const make = (tag, cls = '', text = '') => Object.assign(document.createElement(
 export const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 export const THROW_KEYS = [['frag', 'G', '手榴彈'], ['flash', 'V', '閃光彈'], ['molotov', 'X', '汽油彈'], ['smoke', 'B', '煙霧彈']];
 const DIRS = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
-export function promptText(t) {
+export function promptText(t, w) {
   if (!t) return '';
-  if (t.kind[0] === 'z') return zombiePrompt(t);
+  if (t.kind[0] === 'z') return zombiePrompt(t, w);
   if (t.kind === 'door') return t.open ? 'F　關門（按住：慢慢關，沒有聲音）' : 'F　開門（按住：慢慢開，沒有聲音）';
   if (t.kind === 'locked' && t.lock === SCHOOL.lock) return '先把這一段做完，門就會開';
   if (t.kind === 'locked') return t.key ? `F　開鎖（${ITEMS[t.key].name}；按住：慢慢開，沒有聲音）` : `鎖住了：要「${lockKeyName(t.lock)}」`;
@@ -81,7 +82,7 @@ export function extractInfo(w, i) {
   return { name: e.name, state: s.state, text };
 }
 export function toastOf(e, w) {
-  if (w.horde && e.type[0] === 'z') return zombieToast(e);
+  if (w.horde && e.type[0] === 'z') return zombieToast(e, w);
   const def = (id) => extractDefs(w).find((q) => q.id === id);
   if (e.type === 'notice') return e.me ? [e.text, '', 1.8] : null;
   if (e.type === 'extractOpen') {
@@ -95,6 +96,8 @@ export function toastOf(e, w) {
   if (e.type === 'hit') return e.mine && e.crit ? ['背刺！', 'warn', 1.2] : e.me && e.head ? ['頭部中彈', 'bad', 1.2] : null;
   if (e.type === 'throw' && !e.me && (e.kind === 'frag' || e.kind === 'molotov') && Math.hypot(e.x - w.player.x, e.y - w.player.y) < 22) return [e.kind === 'frag' ? '小心！有人丟手榴彈' : '小心！有人丟汽油彈', 'warn', 1.8];
   const who = () => w.byId.get(e.id)?.name ?? w.team?.find((m) => m.id === e.id)?.name ?? '隊友';
+  if (w.horde && !w.pve && e.type === 'downed') return ['倒下了：自救中…（能力飲料都沒了）', 'warn', 3];
+  if (w.horde && !w.pve && e.type === 'revived') return ['自救：你自己站起來了（能力飲料都沒了）', 'good', 3];
   if (e.type === 'downed') return e.me ? ['你倒地了！等隊友來扶', 'bad', 3] : [`${who()}倒地了！快去扶他（按住 F）`, 'bad', 3];
   if (e.type === 'revived') return [e.me ? '隊友把你扶起來了' : `${who()}站起來了`, 'good', 2];
   if (e.type === 'join' && !e.me) return [`${e.name || '有人'}加入了`, '', 2.5];
@@ -238,9 +241,10 @@ export class Hud {
     this.text('stimbad', bad.join('\n'));
     const cw = gunOf(p);
     const held = p.slot === 2 ? p.melee : p.weapons[p.slot];
-    this.set('gun', held?.id ?? '', (id) => {
-      $('gun').textContent = id ? ITEMS[id].name : '空手';
-      $('gun').style.color = id ? RARITY[ITEMS[id].rarity].color : '';
+    this.set('gun', held ? `${held.id}|${held.pap ?? 0}` : '', (v) => {
+      const [id, pap] = v.split('|');
+      $('gun').textContent = id ? `${ITEMS[id].name}${PAP[pap - 1]?.name ?? ''}` : '空手';
+      $('gun').style.color = id ? PAP[pap - 1]?.color ?? RARITY[ITEMS[id].rarity].color : '';
     });
     const { mag, spare, name, rarity } = ammoLine(p, cw);
     this.text('mag', mag);
@@ -251,12 +255,12 @@ export class Hud {
       $('ammoid').textContent = name;
       $('ammoid').style.color = rarity ? RARITY[rarity].color : '';
     });
-    this.set('slots', [p.weapons[0]?.id, p.weapons[1]?.id, p.melee?.id, p.slot].join(), () => {
-      $('slots').replaceChildren(...[p.weapons[0], p.weapons[1], p.melee].map((it, i) => make('i', `${i === p.slot ? 'on' : ''}${it ? '' : ' none'}`, `${i + 1} ${it ? ITEMS[it.id].name : ['主武器', '副武器', '近戰'][i]}`)));
+    this.set('slots', [p.weapons[0]?.id, p.weapons[1]?.id, p.melee?.id, p.weapons[2]?.id, p.slot].join(), () => {
+      $('slots').replaceChildren(...[p.weapons[0], p.weapons[1], p.melee, ...(p.weapons[2] ? [p.weapons[2]] : [])].map((it, i) => make('i', `${i === p.slot ? 'on' : ''}${it ? '' : ' none'}`, `${i + 1} ${it ? ITEMS[it.id].name : ['主武器', '副武器', '近戰'][i]}`)));
     });
     const bombs = THROW_KEYS.map(([k, key, name]) => [key, name, p.inv.reduce((n, it) => n + (throwableOf({ inv: [it] }, k) ? it.n : 0), 0)]).filter(([, , n]) => n);
     this.text('bombs', bombs.map(([key, name, n]) => `${key} ${name} ${n}`).join('　'));
-    const quick = v.quick.map((id, i) => [id, i, id ? p.inv.reduce((n, it) => n + (it.id === id ? it.n : 0), 0) : 0]).filter(([id, , n]) => id && n);
+    const quick = v.quick.map((id, i) => [id, i, id ? p.inv.reduce((n, it) => n + (it.id === id ? it.n : 0), 0) : 0]).filter(([id, i, n]) => id && n && !(i === 0 && p.weapons[2]));
     this.set('quick', quick.join('|'), () => {
       $('quick').replaceChildren(...quick.map(([id, i, n]) => {
         const box = make('span', `r-${ITEMS[id].rarity}`);
@@ -265,7 +269,7 @@ export class Hud {
       }));
     });
     const inside = p.extractT > 0 && !p.dead ? extractDefs(w).find((e) => e.id === p.extractId) : null;
-    const job = inside ? [`撤離中　${inside.name}`, p.extractT / EXTRACT_HOLD, 'out'] : p.using ? [`使用 ${ITEMS[p.using.id].name}`, p.using.t / p.using.total, ''] : p.zrepairT > 0 ? ['釘木板', p.zrepairT / ZM.repairTime, ''] : w.raid?.pullId === p.id && w.raid.pull > 0 ? ['拉電閘', w.raid.pull / BREAKER.time, ''] : v.ease ? [v.ease.text, v.ease.k, ''] : null;
+    const job = inside ? [`撤離中　${inside.name}`, p.extractT / EXTRACT_HOLD, 'out'] : p.using ? [`使用 ${ITEMS[p.using.id].name}`, p.using.t / p.using.total, ''] : p.zrepairT > 0 ? ['釘木板', p.zrepairT / ZM.repairTime, ''] : w.raid?.pullId === p.id && w.raid.pull > 0 ? ['拉電閘', w.raid.pull / BREAKER.time, ''] : p.downed?.self ? ['自救中…　還可以用手槍開槍', p.downed.revive ?? 0, 'out'] : v.ease ? [v.ease.text, v.ease.k, ''] : null;
     show('job', job);
     if (job) {
       this.text('jobname', job[0]);
@@ -290,7 +294,7 @@ export class Hud {
     if (this.toast && (this.toast.t -= dt) <= 0) this.toast = null;
     this.text('toast', this.toast?.text ?? '');
     this.set('toastkind', this.toast?.kind ?? '', (q) => ($('toast').className = q));
-    this.text('hint', p.dead ? '' : promptText(v.target));
+    this.text('hint', p.dead ? '' : (w.horde && stuckText(p)) || promptText(v.target, w));
     this.set('hintlow', v.target?.kind === 'dummy', (q) => $('hint').classList.toggle('low', q));
   }
   raid(w) {

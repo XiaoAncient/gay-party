@@ -1039,7 +1039,7 @@ function startRound(world, r) {
 function pickSpecial(world, r) {
   const zm = world.zm;
   if (zm.spCount === 0) return 'dogs';
-  const pool = SPECIAL_KINDS.filter((k) => (!zm.only || zm.only.specials.includes(k)) && r >= SPECIALS[k].from && k !== zm.spLast && (!SPECIALS[k].power || zm.power));
+  const pool = SPECIAL_KINDS.filter((k) => (!zm.only?.specials || zm.only.specials.includes(k)) && r >= SPECIALS[k].from && k !== zm.spLast && (!SPECIALS[k].power || zm.power));
   return pool.length ? pool[zm.rng.int(0, pool.length - 1)] : 'dogs';
 }
 function specialCount(sp, r, n) {
@@ -1301,7 +1301,7 @@ function spawnOne(world) {
     break;
   }
   let type = S?.type ?? pickType(zm.rng, zm.round, world.players.filter((p) => !p.result).length >= 2);
-  if (zm.only && !zm.only.types.includes(type)) type = 'zombie';
+  if (zm.only?.types && !zm.only.types.includes(type)) type = 'zombie';
   const side = zm.rng.range(-1.2, 1.2);
   let sx = w.sx + (w.dy ? side : 0);
   let sy = w.sy + (w.dx ? side : 0);

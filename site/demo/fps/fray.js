@@ -249,7 +249,7 @@ export function rayBody(e, o, d, max) {
   const mid = z + top * 0.6;
   const [cx, cy] = e.back ? [e.x - Math.cos(e.yaw) * e.back, e.y - Math.sin(e.yaw) * e.back] : [e.x, e.y];
   for (const [x, y, z0, z1] of [[cx, cy, z, mid], [(cx + h.x) / 2, (cy + h.y) / 2, mid, z + top]]) {
-    const c = circle(o.x, o.y, d.x, d.y, x, y, BODY.r * big);
+    const c = circle(o.x, o.y, d.x, d.y, x, y, BODY.r * big * (S?.girth ?? 1));
     if (c && c[1] >= 0 && c[0] <= max) near(band(o.z, d.z, Math.max(0, c[0]), Math.min(max, c[1]), z0, z1));
   }
   return out;

@@ -26,9 +26,10 @@ import { extractDefs, extractStatus } from '../../src/sim/raid.js';
 import { B } from '../../src/sim/tiles.js';
 import { smokeRadius } from '../../src/sim/throwables.js';
 import { WEAPONS } from '../../src/data/items.js';
-import { CLIMB, DRAW, FLASH, GORE, GUNPLAY, HOME, MOVES, NIGHT, QUALITY, SCHOOL, TEST } from './fdata.js';
+import { CLIMB, DRAW, FLASH, GORE, GUNPLAY, HOME, MOVES, NIGHT, QUALITY, SCHOOL, TEST, TOWER } from './fdata.js';
 import { dummyGeo } from './fhome.js';
 import { isBoards, zombGeo, zombThings } from './fasylum.js';
+import { ghostOfShade, hordeFx, hordeLights, thingsOf, towerGeo, weather } from './fhordefx.js';
 import { MAIN_W, ROOMS, boatGeo, heliGeo, rotorGeo, ropeGeo, towerTop, visitors } from './fcity.js';
 import { zoneOf } from '../../src/sim/zones.js';
 const NEAR = 0.05;
@@ -434,6 +435,32 @@ export class View {
       add(46, [0.12, 0.085, 0.05], 7, 0.035, 1.1, 2.2);
       for (let i = 0; i < 26; i++) this.bits.push({ kind: 2, a: 0.75, x: e.x + q() * 0.6, y: e.y + q() * 0.6, z: 0.3 + Math.random() * 0.8, vx: q() * 3, vy: q() * 3, vz: 0.8 + Math.random() * 2.4, s: 0.35 + Math.random() * 0.4, t: 1.4 + Math.random() * 1.4, life: 2.4, col: [0.1, 0.092, 0.085], g: 0, grow: 2.6 });
       
+      if (this.w.horde && this.w.enemies.some((z) => z.exploded && z.type === 'bloater' && Math.hypot(z.x - e.x, z.y - e.y) < 0.3)) {
+        e = { ...e, z: 0.9 };
+        add(50, [0.16, 0.19, 0.03], 7, 0.035, 1.2, 1.8);
+        if (this.gore) add(34, [0.13, 0.012, 0.01], 6, 0.045, 1.2, 1.8);
+        puff(12, [0.34, 0.42, 0.1], 0.4, 1.2, 0.6, 2.4);
+      }
+    } else if (e.type === 'zvest') {
+      e = { ...e, z: 1.25 };
+      add(20, [0.09, 0.1, 0.13], 4, 0.032, 0.9, 1);
+      add(8, [0.6, 0.55, 0.4], 5, 0.012, 0.4, 1);
+    } else if (e.type === 'zacid') {
+      e = { ...e, z: 0.1 };
+      add(22, [0.2, 0.36, 0.04], 3.4, 0.024, 0.7, 2);
+      puff(4, [0.4, 0.55, 0.14], 0.16, 0.7, 0.35, 0.8);
+    } else if (e.type === 'zturretHit') {
+      e = { ...e, z: TOWER.muzzle };
+      add(7, [2, 1.4, 0.5], 3.4, 0.011, 0.35, 1);
+    } else if (e.type === 'zturretBreak') {
+      e = { ...e, z: TOWER.muzzle };
+      add(22, [2, 1.3, 0.4], 4.6, 0.013, 0.5, 1.4);
+      puff(9, [0.07, 0.07, 0.07], 0.2, 1.1, 0.6, 1);
+    } else if (e.type === 'tshot') {
+      (this.flashes ??= []).push({ id: -1, t: NIGHT.flash, at: [e.x + Math.cos(e.yaw), 1, e.y + Math.sin(e.yaw)], tower: [e.x + Math.cos(e.yaw) * 0.86, e.z, e.y + Math.sin(e.yaw) * 0.86] });
+    } else if (e.type === 'zjump' || e.type === 'zretreat') {
+      e = { ...e, z: e.type === 'zjump' ? 1.6 : 0.9 };
+      puff(10, e.type === 'zjump' ? [0.36, 0.34, 0.3] : [0.3, 0.32, 0.34], 0.3, 1, 0.6, 1.2);
     } else if (e.type === 'flash') this.booms.push({ t: 0, x: e.x, y: e.y, r: e.radius, white: true });
     if (this.bits.length > 400) this.bits.splice(0, this.bits.length - 400);
   }
@@ -718,6 +745,7 @@ export class View {
       med: () => ['med', plain(medGeo())],
       load: () => ['load', plain(loadGeo())],
       zomb: () => ['zomb', plain(zombGeo())],
+      tower: () => ['tower', plain(towerGeo())],
       thing: () => ['thing', plain(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((cls) => {
         const g = new Geo(4000);
         dummyGeo(g, cls);
@@ -801,7 +829,9 @@ export class View {
       const out = new Parts();
       const S = this.stateOf(e);
       const bones = drawScav(out, e, v.alpha, S.anim);
-      this.men.push({ list: out.list, off, e, bones, wounds: S.wounds, d, see, lo: d > 22 * this.zoom, sky: this.lightAt(e) });
+      const show = w.horde ? ghostOfShade(e, d) : 1;
+      S.show = S.show === undefined || e.dead ? show : S.show + (show - S.show) * (1 - Math.exp(-7 * v.dt));
+      this.men.push({ show: S.show, list: out.list, off, e, bones, wounds: S.wounds, d, see, lo: d > 22 * this.zoom, sky: this.lightAt(e) });
     }
     this.things = this.lying(v, eye);
     const zone = this.zone ? w.zones[this.zone - 1] : null;
@@ -820,7 +850,7 @@ export class View {
     this.common = { eye, eyeV: eye, far: v.far, time: this.time, noise: 1, tex: 0, floorT: 2, shine: SHINE };
     this.bind(1, gl.TEXTURE_2D, this.noise);
     this.bind(2, gl.TEXTURE_2D, this.floor);
-    Object.assign(this.common, this.night(v, eye, B), { vp, model: EYE4, fade: 0, skyMul: 1, tint: [1, 1, 1], noShade: 0, cam, tanF, home: w.home ? 1 : 0, day: w.test?.see || w.see ? TEST.day : w.school ? SCHOOL.day : 0, mapSize: [w.map.w, w.map.h], clip: NOCLIP, shift: [0, 0] });
+    Object.assign(this.common, this.night(v, eye, B), { vp, model: EYE4, fade: 0, clear: 0, skyMul: 1, tint: [1, 1, 1], noShade: 0, cam, tanF, home: w.home ? 1 : 0, day: w.test?.see || w.see ? TEST.day : w.school ? SCHOOL.day : 0, mapSize: [w.map.w, w.map.h], clip: NOCLIP, shift: [0, 0] });
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.ms ?? this.scene.fb);
     gl.viewport(0, 0, W, H);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -864,7 +894,7 @@ export class View {
     this.drawProps('solid', [['near', 'near'], ['far', 'far']]);
     this.set({ clip: NOCLIP });
     for (const m of this.men) {
-      if (!m.see) continue;
+      if (!m.see || m.show < 0.97) continue;
       this.set({ skyMul: m.sky, shine: m.bones.fx?.shine ?? SHINE });
       this.drawParts(m.list, shifted(m.off), m.lo, this.gore ? m.wounds : null);
     }
@@ -932,6 +962,7 @@ export class View {
     this.use('sky');
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.ghosts();
     this.effects(v, eye, B);
     this.flushFx(vp);
     if (view) this.gunFx(v, view, B, p);
@@ -946,6 +977,23 @@ export class View {
     }
     this.post(v, farZ, p);
   }
+  ghosts() {
+    const { gl } = this;
+    const list = this.men.filter((m) => m.see && m.show < 0.97).sort((a, b) => b.d - a.d);
+    if (!list.length) return;
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    gl.depthMask(false);
+    this.use('solid', { clip: NOCLIP });
+    this.useTex('mats');
+    for (const m of list) {
+      this.set({ skyMul: m.sky, clear: Math.sqrt(1 - m.show) });
+      this.drawParts(m.list, shifted(m.off), m.lo, this.gore ? m.wounds : null);
+    }
+    this.set({ clear: 0 });
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
   night(v, eye, B) {
     const { range, cone, dim } = lampOf(v.seat ?? this.w.player, this.w);
     const cos = (deg) => Math.cos((deg * Math.PI) / 180);
@@ -956,8 +1004,10 @@ export class View {
     (this.flashes ?? []).slice(-2).forEach((f) => f.at && put(f.at, 0.8));
     for (const b of this.booms) if (b.t < 0.35 && this.place(b.x, b.y) === STAY) put([b.x, 1.1, b.y], (b.white ? 16 : 9) * (1 - b.t / 0.35) ** 2);
     const near = (this.w.fires ?? []).filter((f) => this.place(f.x, f.y) === STAY).map((f) => [Math.hypot(f.x - eye[0], f.y - eye[2]), f]).filter(([d]) => d < 45).sort((a, b) => a[0] - b[0]);
+    if (this.w.horde) for (const [x, h, y, k] of hordeLights(this.w, eye, this.time)) put([x, h, y], k);
     for (const [, f] of near.slice(0, 2)) put([f.x, 0.7, f.y], (0.9 + 0.25 * Math.sin(this.time * 13 + f.x)) * Math.min(1, (f.dur - f.t) / 1.5));
     return {
+      ...weather(this.w, range),
       beam: [range, cos(cone / 2 + NIGHT.soft / 2), cos(Math.max(1, cone / 2 - NIGHT.soft / 2)), (this.w.home ? HOME.torch : 1) * dim],
       beamF: B.f,
       beamO: eye.map((q, i) => q + B.r[i] * 0.22 + (i === 1 ? 0.2 : 0)),
@@ -1075,6 +1125,11 @@ export class View {
     this.bits = this.bits.filter((q) => q.t > 0);
     for (const f of this.flashes ?? []) {
       f.t -= v.dt;
+      if (f.tower) {
+        const s = 0.2 + Math.random() * 0.1;
+        this.quad(f.tower, mul(B.r, s), mul(B.u, s), 1, [7, 4.2, 1.8], Math.random());
+        continue;
+      }
       const e = this.who(f.id);
       if (!e || e.dead) continue;
       const m = this.men.find((q) => q.e === e);
@@ -1107,7 +1162,7 @@ export class View {
       if (c.kind !== 'pile' || !c.items.length || !near(c.x, c.y)) continue;
       out.push({ list: [['thing.bag', facing(c.x, w.wells ? liftAt(w, c.x, c.y) : 0, c.y, (c.id * 2.4) % 6.28), 1, '']], sky: this.lightAt(c) });
     }
-    if (w.horde) out.push(...zombThings(w, this.time, near, Parts, (e) => this.lightAt(e)));
+    if (w.horde) out.push(...zombThings(w, this.time, near, Parts, (e) => this.lightAt(e)), ...thingsOf(w, this.time, near, Parts, (e) => this.lightAt(e), this.men, eye));
     for (const e of w.targets ?? []) {
       const t = w.time - (e.lastHitTime ?? -99);
       const M = joint(facing(e.x, 0, e.y, e.angle), 0, 0, 0, t < 1.5 ? -0.13 * Math.exp(-4 * t) * Math.cos(17 * t) : 0);
@@ -1175,6 +1230,7 @@ export class View {
         this.quad([d.x, 0.8, d.y], mul(B.r, 0.62), mul(B.u, 0.62), 8, [0.015, 0.11, 0.04]);
         this.quad([d.x, 0.03, d.y], [0.6, 0, 0], [0, 0, 0.6], 8, [0.03, 0.3, 0.1]);
       }
+      hordeFx(this, v, eye, B);
     }
     if (w.raid) extractDefs(w).forEach((e, i) => {
       const { state } = extractStatus(w, i);

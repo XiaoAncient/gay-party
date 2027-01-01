@@ -17,6 +17,7 @@ import { showBeats, showParts } from './fshow.js';
 import { trickBeats } from './ftricks.js';
 import { GUNS } from './fspec.js';
 import { PACK } from './fpack.js';
+import { hordeSound } from './fhordesound.js';
 const DIR = '../../assets/fps-audio/';
 export const SPEED = 343;
 export const REC = {
@@ -95,10 +96,40 @@ export const BEASTS = {
     alert: { f0: [120, 140], f1: 1.35, dur: [0.5, 0.6], v: 'o', v2: 'a', rat: 36, ratD: 0.7, vib: 5, br: 0.6, lp: 2200, vol: 0.45, bubbles: 3 },
     death: { f0: [90, 100], f1: 0.55, dur: [0.7, 0.9], v: 'er', v2: 'u', rat: 24, ratD: 0.8, vib: 4, br: 0.6, lp: 1300, vol: 0.4, bubbles: 6 },
   },
+  crawler: {
+    idle: { f0: [55, 70], f1: 0.85, dur: [1.2, 1.5], v: 'u', v2: 'o', rat: 18, ratD: 0.85, vib: 3, br: 0.5, lp: 1100, vol: 0.32, bubbles: 4 },
+    alert: { f0: [80, 95], f1: 1.25, dur: [0.45, 0.55], v: 'o', v2: 'a', rat: 24, ratD: 0.8, vib: 4, br: 0.5, lp: 1500, vol: 0.42 },
+    death: { f0: [60, 70], f1: 0.6, dur: [0.8, 1], v: 'u', v2: 'u', rat: 15, ratD: 0.9, vib: 3, br: 0.5, lp: 1000, vol: 0.38, bubbles: 6 },
+  },
+  bloater: {
+    idle: { f0: [48, 60], f1: 0.85, dur: [1.3, 1.7], v: 'o', v2: 'u', rat: 12, ratD: 0.7, vib: 2, br: 0.35, lp: 900, vol: 0.36, bubbles: 7 },
+    alert: { f0: [70, 80], f1: 1.2, dur: [0.6, 0.7], v: 'o', v2: 'a', rat: 16, ratD: 0.8, vib: 3, br: 0.4, lp: 1200, vol: 0.45, bubbles: 4 },
+    death: { f0: [55, 60], f1: 0.6, dur: [0.4, 0.5], v: 'u', v2: 'u', rat: 12, ratD: 0.8, vib: 2, br: 0.4, lp: 900, vol: 0.3, bubbles: 5 },
+  },
+  spitter: {
+    idle: { f0: [85, 100], f1: 0.9, dur: [0.9, 1.2], v: 'er', v2: 'o', rat: 30, ratD: 0.7, vib: 5, br: 0.6, lp: 1800, vol: 0.34, bubbles: 3 },
+    alert: { f0: [140, 160], f1: 1.6, dur: [0.3, 0.35], v: 'a', v2: 'i', rat: 38, ratD: 0.6, vib: 6, br: 0.7, lp: 3000, vol: 0.45 },
+    death: { f0: [100, 110], f1: 0.55, dur: [0.6, 0.7], v: 'er', v2: 'u', rat: 26, ratD: 0.8, vib: 4, br: 0.6, lp: 1500, vol: 0.38, bubbles: 4 },
+  },
+  armored: {
+    idle: { f0: [65, 85], f1: 0.8, dur: [1.2, 1.6], v: 'o', v2: 'u', rat: 26, ratD: 0.6, vib: 4, br: 0.2, lp: 700, vol: 0.38 },
+    alert: { f0: [100, 115], f1: 1.25, dur: [0.45, 0.55], v: 'o', v2: 'a', rat: 30, ratD: 0.7, vib: 6, br: 0.25, lp: 900, vol: 0.48 },
+    death: { f0: [80, 90], f1: 0.55, dur: [0.7, 0.9], v: 'o', v2: 'u', rat: 20, ratD: 0.8, vib: 4, br: 0.3, lp: 700, vol: 0.4 },
+  },
+  screamer: {
+    idle: { f0: [120, 150], f1: 1.1, dur: [0.8, 1.1], v: 'e', v2: 'a', rat: 20, ratD: 0.4, vib: 6, br: 0.4, lp: 3500, vol: 0.3, fm: 1.15 },
+    alert: { f0: [380, 430], f1: 1.6, dur: [1, 1.2], v: 'a', v2: 'i', rat: 0, vib: 7, vibD: 0.06, br: 0.35, lp: 5500, vol: 0.28, fm: 1.15, harsh: 1.5 },
+    death: { f0: [300, 340], f1: 0.4, dur: [0.6, 0.7], v: 'a', v2: 'u', rat: 18, ratD: 0.5, vib: 6, br: 0.4, lp: 4000, vol: 0.45, fm: 1.15 },
+  },
+  tank: {
+    idle: { f0: [45, 58], f1: 0.8, dur: [1.4, 1.9], v: 'o', v2: 'u', rat: 16, ratD: 0.85, vib: 2, br: 0.3, lp: 800, vol: 0.45, fm: 0.75 },
+    alert: { f0: [70, 82], f1: 1.15, dur: [0.7, 0.9], v: 'a', v2: 'o', rat: 20, ratD: 0.9, vib: 3, br: 0.35, lp: 1100, vol: 0.6, fm: 0.75 },
+    death: { f0: [55, 62], f1: 0.5, dur: [1.1, 1.4], v: 'o', v2: 'u', rat: 14, ratD: 0.9, vib: 2, br: 0.4, lp: 800, vol: 0.5, fm: 0.75 },
+  },
 };
-for (const [kind, set] of Object.entries({ patient: 'runner', mutant: 'bear', sewerhunter: 'runner', sewerpouncer: 'jumper', sewerlurker: 'grabber', sewerboss: 'bear', director: 'zombie', crawler: 'zombie' })) BEASTS[kind] = BEASTS[set];
+for (const [kind, set] of Object.entries({ patient: 'runner', mutant: 'bear', sewerhunter: 'runner', sewerpouncer: 'jumper', sewerlurker: 'grabber', sewerboss: 'bear', director: 'zombie', shade: 'jumper', snagger: 'grabber' })) BEASTS[kind] = BEASTS[set];
 const SPEAKS = new Set(['director']);
-const HEAVY = new Set(['bear', 'mutant', 'sewerboss']);
+const HEAVY = new Set(['bear', 'mutant', 'sewerboss', 'tank']);
 const HARD = new Set([F.WOOD, F.CONCRETE, F.PLANK, F.ASPHALT, F.GRAVEL, F.RAIL]);
 export function soundFiles() {
   const recs = [...new Set([...Object.values(REC).map(([g]) => g), 'ppqs', 'savages'])];
@@ -721,7 +752,8 @@ export class Sfx {
     if (e.type === 'shot') {
       if (e.me) this.myShot(e);
       else this.foeShot(e);
-    } else if (e.type === 'reload') this.reload(e);
+    } else if (e.type === 'tshot') this.foeShot(e);
+    else if (e.type === 'reload') this.reload(e);
     else if (e.type === 'round') this.round(e);
     else if (e.type === 'say') this.say(e);
     else if (e.me && this.mineEvent(e)) return;
@@ -844,6 +876,7 @@ export class Sfx {
     else if (w.horde) this.horde(e);
   }
   horde(e) {
+    if (hordeSound(this, e)) return;
     const at = { x: e.x, y: e.y, z: 1.2 };
     const ring = (list, vol, o = {}) => list.forEach(([f, when, dur = 0.25]) => this.tone(f, f * (o.bend ?? 1), dur, vol, { type: 'triangle', wet: 0.3, ...o, when }));
     if (e.type === 'zround') {

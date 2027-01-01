@@ -23,9 +23,7 @@ export function spikeInfo() {
 export function winxTick() {
   throw new Error('網頁版沒有 winxTick');
 }
-export function tspecOf() {
-  throw new Error('網頁版沒有 tspecOf');
-}
+export const tspecOf = () => null;
 export function boltHome() {
   throw new Error('網頁版沒有 boltHome');
 }

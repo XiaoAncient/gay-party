@@ -156,7 +156,7 @@ let frames = 0;
 let fpsT = 0;
 let slow = 0;
 const keys = new Set();
-const NONE = { jump: false, lamp: false, ping: null, fire: false, crouch: false, prone: false, use: false, reload: false, ammo: false, heal: false, throw: null, slot: -1 };
+const NONE = { jump: false, lamp: false, ping: null, fire: false, crouch: false, prone: false, use: false, reload: false, ammo: false, heal: false, throw: null, place: false, slot: -1 };
 const once = { ...NONE };
 let knob = null;
 const knobKey = (t) => `${t.kind}${t.x},${t.y}${Boolean(t.open)}`;
@@ -840,10 +840,12 @@ addEventListener('keydown', (e) => {
   if (c === 'KeyR') once.reload = true;
   if (c === 'KeyT') once.ammo = true;
   if (c === 'KeyH') once.heal = true;
+  if (c === 'KeyB' && w.horde) once.place = true;
   const bomb = { KeyG: 'frag', KeyV: 'flash', KeyX: 'molotov', KeyB: 'smoke' }[c];
-  if (bomb && !inv.open) once.throw = bomb;
+  if (bomb && !inv.open && !(w.horde && bomb === 'smoke')) once.throw = bomb;
   const d = /^Digit([1-8])$/.exec(c);
   if (d && Number(d[1]) <= 3) once.slot = Number(d[1]) - 1;
+  else if (d && d[1] === '4' && w.horde && w.player.weapons[2]) once.slot = 3;
   else if (d) quickUse(Number(d[1]) - 4);
 });
 function quickUse(k) {
@@ -933,6 +935,7 @@ function command() {
   c.heal = once.heal;
   c.throw = once.throw;
   c.slot = once.slot;
+  c.place = once.place;
   c.actions = inv.drain();
   if (c.throw && ready(w.player, c.throw)) toss = { t: 0, kind: c.throw };
   if (panel() && shop.mode !== 'reload') Object.assign(c, { fwd: 0, side: 0, lean: 0, sprint: false, fire: false, firePressed: false, use: false, useHeld: false, jump: false });
@@ -1170,7 +1173,7 @@ function frame(now) {
   const same = shown?.it === item?.it;
   const cure = medic.step(p.dead || p.downed ? null : p.using, step1);
   if (AUTO && q.has('med')) Object.assign(cure, { stow: 1, heal: { id: q.get('med'), b: num('b', 0.5), k: num('k', 1) } });
-  const fell = fallen.step(p, on ? (Math.hypot(p.x - p.px, p.y - p.py) / DT) * dt : 0, step1, (buttons & 3) !== 0 || p.reloadT > 0 || p.fireCd > 0);
+  const fell = fallen.step(p, on ? (Math.hypot(p.x - p.px, p.y - p.py) / DT) * dt : 0, step1, (buttons & 3) !== 0 || p.reloadT > 0 || p.fireCd > 0, Boolean(w.horde));
   showing = raise && !cure.heal && !fell.stow ? { act: hands.draw?.from === 0 ? 'look' : 'draw', t: raise.b * raise.len, len: Math.max(0.1, raise.len), quick: Boolean(hands.draw?.hurry), empty: shown?.kind === 'gun' && !(shown.it.mag > 0) } : null;
   const fix = { reload: q.has('reload') ? num('reload', 0.5) : undefined, empty: q.has('empty'), press: q.has('press'), cycle: q.has('cycle') ? num('cycle', 0.5) : undefined };
   const act = hands.of(p, same ? item : null, step1, on ? Math.max(0, DT - acc) : 0, fix);

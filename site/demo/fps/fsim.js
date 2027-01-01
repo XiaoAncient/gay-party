@@ -15,7 +15,8 @@ import { emitNoise, pruneNoises } from '../../src/sim/noise.js';
 import { closeDoor, openDoor, unlockDoor } from '../../src/sim/doors.js';
 import { usePortal } from '../../src/sim/portals.js';
 import { damageBarrier, isBarrier } from '../../src/sim/cover.js';
-import { applyDamage, currentSpread, currentWeapon, startReload, switchWeapon } from '../../src/sim/combat.js';
+import { SPECIALS } from '../../src/data/specials.js';
+import { PIERCE, applyDamage, currentSpread, currentWeapon, startReload, switchWeapon } from '../../src/sim/combat.js';
 import { weaponStats } from '../../src/sim/stats.js';
 import { lightFx, lightOf } from '../../src/sim/light.js';
 import { inSewer, zoneOf } from '../../src/sim/zones.js';
@@ -33,12 +34,13 @@ import { hasStim, isNeedle } from '../../src/sim/stims.js';
 import { NOISE, PLAYER, VISION } from '../../src/config.js';
 import { ENEMIES } from '../../src/data/enemies.js';
 import { ZOMBIE_MAP } from '../../src/data/maps.js';
-import { BODY, DOORS, DT, FREE_KIT, GORE, GUNPLAY, GUN_KG, IMPULSE, JUMP, LAMP_OFF, MOVES, NET, NIGHT, PRESS, RANGE, RECOIL, RELOAD, SHAPES, SHOVE, TEST, TUNE, WHIZ } from './fdata.js';
+import { BODY, DOORS, DT, FREE_KIT, GORE, GUNPLAY, GUN_KG, IMPULSE, JUMP, LAMP_OFF, MOVES, NET, NIGHT, PRESS, RANGE, RECOIL, RELOAD, SHAPES, SHOVE, TEST, TOWER, TUNE, WHIZ } from './fdata.js';
 import { pushOut, vaultSpot } from './fsolid.js';
 import { sitesOf } from './fmine.js';
 import { NO_LEGS } from './fhorde.js';
+import { actOf } from './fspecial.js';
 import { ONLY, asylumRoof, climbing, areaAt } from './fzombie.js';
-import { updateZombie, updateZombieMode } from '../../src/sim/zombies.js';
+import { placeTurret, updateZombie, updateZombieMode } from '../../src/sim/zombies.js';
 import { buildSchool, schoolAgain, schoolRoof, teach } from './fschool.js';
 import { cityRoofs, citySites } from './fcity.js';
 import { climb, cross, crossing, floorOf, settle, stackCity, tail } from './fstack.js';
@@ -58,7 +60,7 @@ export function dirOf(yaw, pitch) {
 }
 export const emptyCmd = () => ({
   fwd: 0, side: 0, sprint: false, aiming: false, fire: false, firePressed: false, crouch: false, prone: false, lean: 0, jump: false, lamp: false, ping: null, use: false, ease: false, useHeld: false,
-  reload: false, ammo: false, heal: false, throw: null, slot: -1, actions: [], yaw: null, pitch: null, show: null,
+  reload: false, ammo: false, heal: false, throw: null, place: false, slot: -1, actions: [], yaw: null, pitch: null, show: null,
 });
 export function createWorld(seed, { tune = TUNE, loadout = FREE_KIT, upgrades, at = null, map } = {}) {
   const w = createRaid(seed, null, { loadout, upgrades, map });
@@ -227,10 +229,10 @@ export function stepAll(w, cmds) {
 export function tuck(w, folk) {
   for (const e of w.enemies) {
     if (!e.beast) continue;
-    const { tuck: T, hunch: H, coil } = SHAPES[e.type] ?? {};
+    const { tuck: T, hunch: H, coil, acts } = SHAPES[e.type] ?? {};
     if (H) {
       const go = Math.min(1, Math.hypot(e.x - e.px, e.y - e.py) * 30);
-      const rush = e.charge?.phase === 'windup' && coil;
+      const rush = acts?.[e.act?.[0]] ?? (e.charge?.phase === 'windup' && coil);
       e.hunch ??= [...H[0]];
       for (const k of [0, 1]) {
         const to = rush ? rush[k] : H[e.hot ? 1 : 0][k] + (H[2][k] - H[1][k]) * go;
@@ -295,7 +297,7 @@ export function personal(ev, p) {
   const me = ev.to === p.id || ev.id === p.id;
   if (ev.type === 'heard' && me) return null;
   const v = { ...ev, me };
-  if (ev.type === 'hit' || ev.type === 'kill') v.mine = ev.by === p.id && !me;
+  if (ev.type === 'hit' || ev.type === 'kill') v.mine = ev.by === p.id && !me && !ev.tur;
   if (ev.type === 'kill') v.dist = Math.hypot(ev.x - p.x, ev.y - p.y);
   if (ev.type === 'step' && !me) v.how = null;
   return v;
@@ -415,6 +417,7 @@ function stepPlayer(w, p, c) {
   loadOrder(w, p, c);
   if (p.press && p.reloadT > 0) pressing(w, p, c);
   stepBody(w, p, c, walk);
+  if (c.place && w.horde) placeTurret(w, p);
   if (!p.dead) stepHands(w, p, c);
   easeDoor(w, p, c);
 }
@@ -527,7 +530,7 @@ export function stepBody(w, p, c, move) {
     move(w, p, {});
     return;
   }
-  if (p.downed) c = lying(p, c);
+  if (p.downed) c = lying(w, p, c);
   else if (p.laid) {
     p.laid = false;
     if (p.prone) c = { ...c, prone: true, crouch: false };
@@ -584,11 +587,12 @@ export function stepBody(w, p, c, move) {
   }
   updateLean(w, p, c, p.sprinting);
 }
-function lying(p, c) {
+function lying(w, p, c) {
   if (!p.prone) Object.assign(p, { prone: true, crouching: true, stanceT: 0, vault: null, hop: 0, phop: 0, hopV: 0 });
   p.crouching = true;
   p.laid = true;
-  return { ...emptyCmd(), fwd: c.fwd, side: c.side, yaw: c.yaw, pitch: c.pitch, ping: c.ping };
+  const last = w.horde ? { fire: c.fire, firePressed: c.firePressed, reload: c.reload } : null;
+  return { ...emptyCmd(), fwd: c.fwd, side: c.side, yaw: c.yaw, pitch: c.pitch, ping: c.ping, ...last };
 }
 export function stepHands(w, p, c) {
   const held = heldKey(p);
@@ -730,6 +734,10 @@ export const handCycled = (id) => RELOAD.cycle.includes(id);
 function launch(w) {
   if (!w.bullets.length) return;
   for (const b of w.bullets) {
+    if (b.turret) {
+      turretShot(w, b);
+      continue;
+    }
     const e = w.byId.get(b.shooter);
     if (!e) continue;
     const mine = e.kind === 'player';
@@ -758,6 +766,27 @@ function launch(w) {
   }
   w.bullets.length = 0;
 }
+function turretShot(w, b) {
+  const from = { x: b.x, y: b.y, z: TOWER.muzzle };
+  const yaw = Math.atan2(b.dy, b.dx);
+  let best = null;
+  let near = b.left + 1;
+  for (const e of w.enemies) {
+    const d = Math.hypot(e.x - b.x, e.y - b.y);
+    if (!e.horde || e.dead || d >= near || Math.abs(wrap(Math.atan2(e.y - b.y, e.x - b.x) - yaw)) * d > 0.6 + d * 0.06) continue;
+    near = d;
+    best = e;
+  }
+  const at = best ? headOf(best) : null;
+  const z = best ? (best.lift ?? 0) + (at.z - (best.lift ?? 0)) * 0.72 : 1;
+  const d = dirOf(yaw, Math.atan2(z - from.z, best ? Math.max(0.5, near) : 8));
+  w.flying.push({
+    ...b, ...from, px: from.x, py: from.y, pz: from.z, d, speed: b.speed * GUNPLAY.speedMul, left: b.left * GUNPLAY.rangeMul, range: b.left * GUNPLAY.rangeMul,
+    gone: 0, by: b.shooter, mine: false, tower: true, gun: b.weapon, fresh: true, deadeye: 1, lag: 0,
+  });
+  w.out.push({ type: 'tshot', gun: b.weapon, ...from, yaw });
+  if (w.pve) w.out.push({ type: 'fly', by: b.shooter, gun: b.weapon, ...from, d, speed: w.flying.at(-1).speed, left: w.flying.at(-1).left, tier: b.tier, cal: b.cal, quiet: b.quiet });
+}
 function aimPoint(w, e, from) {
   const t = w.byId.get(e.targetId);
   if (!t || t.dead) return { x: from.x + Math.cos(e.angle) * 10, y: from.y + Math.sin(e.angle) * 10, z: 1.1 };
@@ -780,7 +809,7 @@ function flyBullet(w, b) {
   let best = wall ? wall.t : len;
   let who = null;
   for (const e of w.entities) {
-    if (e.dead || e.hp === undefined || e.id === b.by || (b.mine && e.kind === 'player') || Math.abs(e.x - b.x) > len + 2 || Math.abs(e.y - b.y) > len + 2) continue;
+    if (e.dead || e.hp === undefined || e.id === b.by || ((b.mine || b.tower) && e.kind === 'player') || b.through?.includes(e.id) || Math.abs(e.x - b.x) > len + 2 || Math.abs(e.y - b.y) > len + 2) continue;
     const g = b.lag > 0 ? ghostOf(w, e, b.lag) : e;
     const h = rayBody(g, b, b.d, best);
     if (h) {
@@ -788,7 +817,7 @@ function flyBullet(w, b) {
       who = { e, g, head: h.head };
     }
   }
-  if (!b.mine) for (const p of w.players) if (who?.e !== p) passBy(w, p, b, best);
+  if (!b.mine && !b.tower) for (const p of w.players) if (who?.e !== p) passBy(w, p, b, best);
   b.x += b.d.x * best;
   b.y += b.d.y * best;
   b.z += b.d.z * best;
@@ -798,7 +827,13 @@ function flyBullet(w, b) {
     b.x += who.e.x - who.g.x;
     b.y += who.e.y - who.g.y;
     hitBody(w, b, who.e, who.head);
-    return false;
+    if (!(b.pierce > 0) || who.e.kind !== 'npc') return false;
+    b.pierce--;
+    (b.through ??= []).push(who.e.id);
+    b.dmgMul = (b.dmgMul ?? 1) * PIERCE.falloff;
+    b.x -= who.e.x - who.g.x;
+    b.y -= who.e.y - who.g.y;
+    return b.left > 0.01;
   }
   if (wall?.gate) {
     throughStairs(b, wall.gate);
@@ -867,6 +902,8 @@ export function hitBody(w, b, e, head) {
   const live = w.byId.get(b.by);
   const from = { x: b.ox, y: b.oy };
   const source = live ? { ...live, ...from } : { id: b.by, kind: b.shooterKind ?? 'npc', name: b.shooterName, ...from };
+  if (b.turret) source.turret = true;
+  if (b.bossMul && (e.zboss || e.ot)) dmg *= b.bossMul;
   w.at = { b, head: headshot };
   applyDamage(w, e, dmg, b.pen, headshot, mult, source, def, 1 / (b.pellets || 1), b.shot || 0, b.quiet === true);
   for (const v of w.events) if (!v.at && (v.type === 'hit' || v.type === 'death')) v.at = w.at;
@@ -942,6 +979,7 @@ function follow(w, e) {
   if (e.hot && !was) w.out.push({ type: 'spot', id: e.id, kind: e.type, gun: e.gun?.id ?? null, beast: Boolean(e.beast), x: e.x, y: e.y });
   if (e.lunge !== null && (e.lunge += DT) > 1) e.lunge = null;
   e.heed = e.hot ? 1 : clamp(e.awareness ?? 0, 0, 1);
+  if (e.horde) e.act = actOf(w, e);
   reloadStart(w, e);
 }
 function reloadStart(w, e) {
@@ -967,6 +1005,7 @@ function translate(w) {
   for (const p of w.players) reloadStart(w, p);
   for (const v of w.events.splice(0)) {
     const e = w.byId.get(v.id);
+    if (v.type === 'zscream' && e) e.screamAt = w.time;
     if (v.type === 'muzzle') fired(w, v, e);
     else if (v.type === 'hit') struck(w, v, e);
     else if (v.type === 'death') died(w, v, e);
@@ -977,6 +1016,7 @@ function translate(w) {
       if (e) e.lunge = 0;
       w.out.push({ ...v });
     } else if (v.type === 'extracted') w.out.push({ type: 'win', to: v.id });
+    else if (v.type === 'notice' && w.horde) w.out.push({ ...v, text: v.text.replaceAll('按 E', '按 F') });
     else if (v.type !== 'bulletEnd' && ((v.type !== 'join' && v.type !== 'leave') || w.pve)) w.out.push({ ...v });
   }
 }
@@ -998,7 +1038,7 @@ function struck(w, v, e) {
   const d = b?.d ?? toward(v.fromX, v.fromY, v.x, v.y);
   const z = b?.z ?? poseOf(e).top * 0.7;
   flinch(e, d, v.damage);
-  w.out.push({ type: 'hit', id: v.id, by: v.by, head: v.headshot, dmg: v.damage, ar: v.ar, bounced: v.bounced, melee: v.melee, crit: v.crit, fire: v.fire, gun: b?.gun ?? null, x: b?.x ?? v.x, y: b?.y ?? v.y, z, d, dead: e.dead, beast: Boolean(e.beast), dummy: e.kind === 'target' });
+  w.out.push({ type: 'hit', id: v.id, by: v.by, head: v.headshot, dmg: v.damage, ar: v.ar, bounced: v.bounced, melee: v.melee, crit: v.crit, fire: v.fire, gun: b?.gun ?? null, tur: v.tur, x: b?.x ?? v.x, y: b?.y ?? v.y, z, d, dead: e.dead, beast: Boolean(e.beast), dummy: e.kind === 'target' });
   if (e.kind === 'player') w.out.push({ type: 'hurt', to: e.id, from: Math.atan2(v.fromY - e.y, v.fromX - e.x), dmg: v.damage, ar: v.ar, fire: v.fire, melee: v.melee });
 }
 export function flinch(e, d, dmg) {
@@ -1022,7 +1062,7 @@ function died(w, v, e) {
   e.death = deathOf(w, e, b, head, v.gibbed);
   const { gone } = e.death;
   if (e.type === 'crawler') e.death.gone = [...new Set([...gone.filter((g) => !/shin|thigh/.test(g)), ...NO_LEGS])];
-  w.out.push({ type: 'kill', id: e.id, by: v.by, name: e.name, kind: e.type, beast: Boolean(e.beast), x: e.x, y: e.y, death: e.death.type, gone: e.type === 'crawler' ? gone.filter((g) => !/shin|thigh/.test(g)) : gone, dir: { ...b.d }, head, gun: b.gun });
+  w.out.push({ type: 'kill', id: e.id, by: v.by, name: e.name, kind: e.type, beast: Boolean(e.beast), x: e.x, y: e.y, death: e.death.type, gone: e.type === 'crawler' ? gone.filter((g) => !/shin|thigh/.test(g)) : gone, dir: { ...b.d }, head, gun: b.gun, tur: v.tur });
 }
 function heard(w, n) {
   const id = n.sourceId;
@@ -1037,12 +1077,18 @@ function heard(w, n) {
   } else if (n.kind === 'door') w.out.push({ type: 'door', id, x: n.x, y: n.y, echo: Boolean(n.echo), dz: n.dz ?? 0 });
   else w.out.push({ type: 'noise', kind: n.kind, x: n.x, y: n.y, r: n.radius, id, echo: Boolean(n.echo), dz: n.dz ?? 0 });
 }
+const sightMul = (zm) => Math.min(zm.state === 'active' && zm.sp === 'fog' ? SPECIALS.fog.view : 1, zm.dark > 0 ? SPECIALS.blackout.view : 1);
 export function lampOf(p, w = null) {
   const pipe = w?.zones && inSewer(w, p.x, p.y) ? lightOf(p) : null;
   if (pipe === 'nvg' && p.lamp === false) return { range: NIGHT.range, cone: NIGHT.cone, dim: 1 };
   if (pipe) {
     const l = lampOf(p);
     return { ...l, range: l.range * Math.min(1, p.lamp === false ? sewerView(w, 'dark') * (NIGHT.range / LAMP_OFF.range) : sewerView(w, pipe)) };
+  }
+  const thick = w?.horde ? sightMul(w.zm) : 1;
+  if (thick < 1) {
+    const l = lampOf(p);
+    return { ...l, range: l.range * thick };
   }
   if (p.lamp === false) return { range: LAMP_OFF.range, cone: 360, dim: LAMP_OFF.light };
   const fx = lightFx(p);

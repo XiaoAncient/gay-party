@@ -35,7 +35,7 @@ export const SUN = LOOK.sun.map((v) => v / sl);
 const COMMON = `
 ${VEC('SUN', SUN)}${VEC('MOON', LOOK.moon)}${VEC('SKYUP', LOOK.skyUp)}${VEC('SKYDN', LOOK.skyDown)}${VEC('ROOM', LOOK.room)}${VEC('HOMEC', LOOK.home)}${VEC('ZEN', LOOK.zenith)}${VEC('HOR', LOOK.horizon)}${VEC('CLOUD', LOOK.cloud)}${VEC('HAZE', LOOK.haze)}${VEC('LAMP', LOOK.lamp)}${VEC('FLASH', LOOK.flash)}
 uniform vec3 eye; uniform float home; uniform float day; uniform float far; uniform float time; uniform sampler2D noise;
-uniform vec4 beam; uniform vec3 beamF; uniform vec3 beamO; uniform vec4 pts[6];
+uniform vec4 beam; uniform vec3 beamF; uniform vec3 beamO; uniform vec4 pts[6]; uniform vec4 mist; uniform float gloom;
 vec3 gP;
 float lamp(vec3 p){ vec3 v=p-eye; float d=length(v); float k=d/beam.x; float a=k<0.6?mix(1.0,${n2(NIGHT.keep[0])},k/0.6):mix(${n2(NIGHT.keep[0])},${n2(NIGHT.keep[1])},min(1.0,(k-0.6)/0.4));
   a*=1.0-smoothstep(1.0,${n2(NIGHT.fade)},k); a*=mix(${n2(NIGHT.edge)},1.0,smoothstep(beam.y,beam.z,dot(v,beamF)/max(d,1e-3))); return a*mix(0.5,1.0,smoothstep(0.4,4.5,d))*beam.w; }
@@ -44,8 +44,9 @@ vec3 glow(vec3 N,float flat1){
   for(int i=0;i<6;i++){ if(pts[i].w<=0.0) continue; vec3 v=pts[i].xyz-gP; float d2=dot(v,v); c+=FLASH*pts[i].w*max(flat1,mix(0.3,1.0,smoothstep(0.1,0.16,dot(N,v)*inversesqrt(d2+1e-4))))/(1.0+d2*0.3); }
   return c; }
 vec3 lights(vec3 N){ float k=smoothstep(0.30,0.34,dot(N,normalize(beamO-gP))); return LAMP*lamp(gP)*mix(${n2(INK.shade)},1.0,k)+glow(N,0.0); }
-vec3 ambient(vec3 N,float sky){ return (mix(SKYDN,SKYUP,step(0.3,N.y))+MOON*step(0.25,dot(N,SUN)))*sky*sky+ROOM+HOMEC*(home*sky*sky+day)*(N.y>0.4?1.0:N.y<-0.4?0.5:dot(N,SUN)>0.15?0.8:0.6); }
-vec3 fog(vec3 col,vec3 p){ float t=distance(p,eye)/far; float low=exp(-max(0.0,(eye.y+p.y)*0.5)*0.12); return mix(col,HAZE,1.0-exp(-pow(t*1.55,1.7)*mix(0.7,1.0,low))); }
+vec3 ambient(vec3 N,float sky){ return (1.0-gloom)*(mix(SKYDN,SKYUP,step(0.3,N.y))+MOON*step(0.25,dot(N,SUN)))*sky*sky+ROOM+HOMEC*(home*sky*sky+day)*(N.y>0.4?1.0:N.y<-0.4?0.5:dot(N,SUN)>0.15?0.8:0.6); }
+vec3 haze(vec3 c,float d){ return mist.w>0.0?mix(c,mist.rgb,1.0-exp(-pow(d/mist.w,1.7)*1.6)):c; }
+vec3 fog(vec3 col,vec3 p){ float t=distance(p,eye)/far; float low=exp(-max(0.0,(eye.y+p.y)*0.5)*0.12); return haze(mix(col,HAZE,1.0-exp(-pow(t*1.55,1.7)*mix(0.7,1.0,low))),distance(p,eye)); }
 float lum(vec3 c){ return dot(c,vec3(0.3,0.59,0.11)); }
 vec3 tone(sampler2DArray t,vec3 u,float l){ vec3 a=textureLod(t,u,9.0).rgb; float m=lum(a); float d=lum(textureLod(t,u,l).rgb)/max(m,1e-3); return mix(vec3(m),a,${n2(INK.color)})*(d<${n2(INK.dark[0])}?${n2(INK.dark[1])}:d>${n2(INK.light[0])}?${n2(INK.light[1])}:1.0); }
 float seam(sampler2DArray t,vec3 u){ float w=max(length(dFdx(u.xy)),length(dFdy(u.xy)))*512.0; if(w>4.0) return 0.0; float a=lum(textureLod(t,u,5.5).rgb); float d=lum(textureLod(t,u,max(1.6,log2(w))).rgb)/max(a,1e-3); return smoothstep(0.44,0.34,d)*(1.0-smoothstep(1.5,4.0,w))*smoothstep(0.12,0.5,w); }
@@ -70,7 +71,7 @@ void main(){
   gl_Position=vp*w; if(w.x<clip.x||w.z<clip.y||w.x>clip.z||w.z>clip.w) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
 const FS = `
 in vec3 vP; in vec3 vN; in vec2 vUv; in vec4 vCol; flat in int vL; flat in int vGem; in vec3 vO;
-uniform sampler2DArray tex; uniform vec3 tint; uniform float skyMul; uniform float noShade; uniform vec4 wound[4]; uniform int wounds; uniform float grime; uniform float wet; uniform vec4 shine;
+uniform sampler2DArray tex; uniform vec3 tint; uniform float skyMul; uniform float noShade; uniform vec4 wound[4]; uniform int wounds; uniform float grime; uniform float wet; uniform vec4 shine; uniform float clear;
 layout(location=0) out vec4 o;
 void main(){
   vec3 u=vec3(vUv,float(vL)); vec3 N=normalize(vN); vec3 V=normalize(eye-vP); if(dot(N,V)<0.0) N=-N;
@@ -93,7 +94,7 @@ void main(){
   float gz=vO.z-shine.y, crest=shine.z*exp(-gz*gz*900.0);
   if(vGem==1) c+=vCol.rgb*crest*0.10+alb*0.035+LAMP*vCol.rgb*0.05*step(0.94,sin(vO.z*7.0+vO.y*5.0-time*1.5))*(0.35+0.65*lamp(gP));
   if(vGem==2) c=vCol.rgb*tint*(0.42+0.10*sin(time*2.2+vO.z*9.0))*(shine.x*mix(shine.w,1.0,smoothstep(0.015,-0.02,gz))+crest);
-  o=vec4(noShade>0.5?c:fog(c,vP),1.0);
+  o=vec4(noShade>0.5?c:fog(c,vP),1.0)*(1.0-clear);
 #endif
 }`;
 const GROUND = `
@@ -125,7 +126,7 @@ void main(){ vec2 q=vQ*2.0-1.0; vec3 d=normalize(cam*vec3(q.x*tanF.x,q.y*tanF.y,
     if(a>0.60) c=CLOUD; else if(a>0.56) c=CLOUD*1.7; }
   float az=atan(d.z,d.x)*0.159155;
   for(int k=0;k<2;k++){ float K=float(k); float h=(0.16-K*0.06)*(0.45+1.1*textureLod(noise,vec2(az*(2.0+K)+K*0.31,0.11+K*0.27),0.0).r); if(d.y<h) c=mix(vec3(0.003,0.0042,0.0055),HAZE,0.62-K*0.3); }
-  o=vec4(c,1.0); }`;
+  o=vec4(haze(c*(1.0-gloom*0.8),60.0),1.0); }`;
 const FXVS = `layout(location=0) in vec3 pos; layout(location=1) in vec2 uv; layout(location=2) in vec4 col; layout(location=3) in float kind; uniform mat4 vp; out vec2 vUv; out vec4 vCol; out float vK; out vec3 vP;
 void main(){ vUv=uv; vCol=col; vK=kind; vP=pos; gl_Position=vp*vec4(pos,1.0); }`;
 const FXFS = `in vec2 vUv; in vec4 vCol; in float vK; in vec3 vP; layout(location=0) out vec4 o;
@@ -144,15 +145,22 @@ void main(){ gP=vP; vec2 q=vUv*2.0-1.0; float r=length(q); int k=int(vK+0.5);
   if(k==4){
     vec2 w=vP.xz+vP.y*vec2(0.7,1.3); float e=r+(texture(noise,w*0.55).r-0.5)*1.0+(texture(noise,w*2.3).g-0.5)*0.45; float a=cut(e,0.8)*vCol.a; if(a<0.01) discard;
     vec3 alb=mix(e<0.5?vec3(0.085,0.004,0.003):vec3(0.125,0.007,0.005),vec3(0.040,0.009,0.006),vCol.g); o=vec4(fog(alb*(ambient(vec3(0,1,0),vCol.r)+LAMP*lamp(vP)*0.8+glow(vec3(0,1,0),0.7)),vP)*a,a); return; }
+  if(k==9){
+    vec2 w=vP.xz; float e=r+(texture(noise,w*0.5).r-0.5)*0.5+(texture(noise,w*1.9).g-0.5)*0.2; float a=cut(e,0.82)*vCol.a; if(a<0.01) discard;
+    vec2 g=w*5.0; vec2 id=floor(g); vec4 h=texelFetch(noise,ivec2(id)&255,0); float t=fract(time*(0.35+h.r*0.5)+h.g); float b=length(fract(g)-0.5-(h.ba-0.5)*0.4); float R=0.34*t*step(0.45,h.r+h.b*0.3);
+    vec3 c=vCol.rgb*(e>0.66?0.45:texture(noise,w*0.9+time*0.03).r>0.56?1.25:0.9); if(b<R) c=vCol.rgb*(b>R*0.72?2.1:1.3);
+    o=vec4(haze(c*(0.35+lamp(vP)*0.9)+glow(vec3(0,1,0),0.5)*c,distance(vP,eye))*a,a); return; }
+  if(k==10){ float a=cut(r,0.9)*vCol.a; o=vec4(vCol.rgb*(length(q-vec2(-0.3,0.35))<0.3?1.9:r>0.68?0.62:1.0)*a,a); return; }
+  if(k==11){ o=vec4(vCol.rgb*vCol.a,vCol.a); return; }
   float a=cut(r,0.85)*vCol.a; o=vec4(vCol.rgb*(SKYUP+MOON+LAMP*lamp(vP)*1.1+glow(vec3(0,1,0),0.7))*a,a); }`;
-const FINAL = `in vec2 vQ; uniform sampler2D src; uniform sampler2D depth; uniform vec2 tanF; uniform vec2 zz; uniform float expo; uniform float dead; uniform float nv; uniform float gunD; layout(location=0) out vec4 o;
+const FINAL = `in vec2 vQ; uniform vec4 mist; uniform sampler2D src; uniform sampler2D depth; uniform vec2 tanF; uniform vec2 zz; uniform float expo; uniform float dead; uniform float nv; uniform float gunD; layout(location=0) out vec4 o;
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
 float at(ivec2 p,ivec2 S){ float d=texelFetch(depth,clamp(p,ivec2(0),S-1),0).r; return d<gunD?(1.0-d/gunD*(1.0-0.012/8.0))/0.012:(zz.y-d)/zz.x; }
 void main(){ ivec2 S=textureSize(depth,0); ivec2 p=ivec2(gl_FragCoord.xy); vec4 s=texelFetch(src,p,0); bool gun=texelFetch(depth,p,0).r<gunD; float m=at(p,S); float z=1.0/max(m,1e-5);
   int n=max(1,int(floor(float(S.y)/${n2(INK.width)}+0.5)));
   float k=max(abs(at(p+ivec2(n,0),S)+at(p-ivec2(n,0),S)-2.0*m),abs(at(p+ivec2(0,n),S)+at(p-ivec2(0,n),S)-2.0*m))*z/(float(n)/float(S.y)*tanF.y*2.0);
   float solid=smoothstep(0.5,1.0,s.a); vec2 lim=mix(vec2(${INK.leaf.map(n2).join(',')}),vec2(${INK.edge.map(n2).join(',')}),solid);
-  float ink=smoothstep(lim.x,lim.y,k)*(gun?1.0:1.0-smoothstep(${n2(INK.far[0])},${n2(INK.far[1])},z)*${n2(INK.far[2])})*min(1.0,s.a*2.0);
+  float ink=smoothstep(lim.x,lim.y,k)*(gun?1.0:1.0-smoothstep(${n2(INK.far[0])},${n2(INK.far[1])},z)*${n2(INK.far[2])})*min(1.0,s.a*2.0)*(mist.w>0.0&&!gun?exp(-pow(z/mist.w,1.7)*1.6):1.0);
   vec3 c=aces(s.rgb*expo)*(1.0-ink*0.93); c=pow(c,vec3(1.0/2.2)); c+=(texelFetch(noise,p&255,0).a-0.5)*0.006;
   if(nv>0.5){
     float g=pow(dot(c,vec3(0.34,0.52,0.14)),0.82)*1.12+0.035+(texelFetch(noise,(p/n+ivec2(int(nv*7.0),int(nv*13.0)))&255,0).a-0.5)*0.07;

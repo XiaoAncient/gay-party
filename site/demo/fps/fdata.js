@@ -43,11 +43,15 @@ export const STACKS = {
 };
 export const CLIMB = { cross: 1.7, faint: 3, trail: 12, near: 7, soon: 16, inner: 20 };
 const TABLE = (z0, z1) => [[z0, z1, true, true, [0, 0.02, 1, 0.98]], ...[[0.02, 0.08], [0.86, 0.08], [0.02, 0.8], [0.86, 0.8]].map(([a, b]) => [0, z0, true, true, [a, b, a + 0.12, b + 0.12]])];
-export const ZOMB = { sill: 0.92, head: 2.12, climb: { zombie: 1.2, runner: 0.7, crawler: 1.6 }, perch: [0.5, 1.0], short: 0.75, hang: 0.3, drop: 0.35,
+export const ZOMB = { sill: 0.92, head: 2.12, climb: { zombie: 1.2, runner: 0.7, crawler: 1.6, bloater: 1.5, spitter: 1.2, armored: 1.4, screamer: 0.9, tank: 1.8, jumper: 0.6, grabber: 1, shade: 0.8, snagger: 1.1, fireman: 1.3 }, perch: [0.5, 1.0], short: 0.75, hang: 0.3, drop: 0.35,
   near: 9, marks: 6,
   bear: 2.2,
+  ghost: [[6, 0.1], [2.5, 0.36]],
+  mist: 0.62,
+  mistCol: [0.05, 0.056, 0.062], gloom: 0.3,
 };
 const box = (h, bullet = true, sight = true, q) => ({ parts: [[0, h, bullet, sight, q]] });
+export const TOWER = { muzzle: 0.93, flame: 0.85, slump: 0.6 };
 export const SOLIDS = {
   [B.WALL]: box(WALL_H),
   [B.WINDOW]: { parts: [[0, 1, true, true], [2, WALL_H, true, true]] },
@@ -104,6 +108,16 @@ export const SHAPES = {
   mistman: { scale: 1.32, hunch: [[0.3, 2.09], [0.43, 2.05], [0.5, 1.92]] },
   director: { scale: 1.04, hunch: [[0.17, 1.66], [0.32, 1.63], [0.38, 1.52]] },
   runner: { scale: 0.96, hunch: [[0.3, 1.5], [0.42, 1.46], [0.5, 1.34]] },
+  bloater: { scale: 1.06, girth: 1.5, hunch: [[-0.04, 1.7], [0.1, 1.72], [0.17, 1.66]] },
+  spitter: { scale: 1, hunch: [[0.21, 1.59], [0.29, 1.57], [0.35, 1.51]], acts: { spit: [-0.12, 1.56] } },
+  armored: { scale: 1.05, hunch: [[0.09, 1.69], [0.16, 1.69], [0.22, 1.63]] },
+  screamer: { scale: 1.03, hunch: [[0.05, 1.65], [0.09, 1.66], [0.16, 1.61]], acts: { scream: [-0.25, 1.58] } },
+  tank: { scale: 1.3, girth: 1.2, hunch: [[0.13, 2.08], [0.35, 2.05], [0.42, 1.96]] },
+  jumper: { scale: 1, hunch: [[0.35, 1.52], [0.52, 1.36], [0.57, 1.27]], acts: { coil: [0.59, 0.84], leap: [0.69, 1.33], land: [0.71, 1.12] } },
+  grabber: { scale: 1.06, hunch: [[0.24, 1.68], [0.32, 1.67], [0.38, 1.6]], acts: { reach: [0.19, 1.7], hug: [0.48, 1.59] } },
+  shade: { scale: 1.02, hunch: [[0.09, 1.64], [0.28, 1.61], [0.34, 1.55]] },
+  snagger: { scale: 1.07, hunch: [[0.13, 1.72], [0.24, 1.71], [0.3, 1.64]], acts: { aim: [0.08, 1.73], throw: [0.51, 1.59], pull: [0.03, 1.73] } },
+  fireman: { scale: 1.05, hunch: [[0.09, 1.69], [0.17, 1.69], [0.24, 1.63]] },
   patient: { scale: 0.97, hunch: [[0.23, 1.54], [0.32, 1.51], [0.36, 1.42]] },
   sewerhunter: { scale: 0.96, hunch: [[0.33, 1.49], [0.52, 1.3], [0.55, 1.21]], tuck: [1.15, 0.3, 0] },
   sewerpouncer: { scale: 1, hunch: [[0.42, 1.43], [0.55, 1.22], [0.6, 1.12]], coil: [0.6, 0.6], tuck: [1.2, 0.36, 0] },
@@ -134,7 +148,7 @@ export const NIGHT = {
 };
 export const FOES = ['scav', 'merc', 'boss', 'sniper', 'dog', 'zombie', 'mistman', 'foreman', 'bear',
   'elite', 'commander', 'sniperboss', 'director', 'patient', 'mutant', 'sewerhunter', 'sewerpouncer', 'sewerlurker', 'sewerboss'];
-export const HORDE = ['runner', 'crawler'];
+export const HORDE = ['runner', 'crawler', 'bloater', 'spitter', 'armored', 'screamer', 'tank', 'jumper', 'grabber', 'shade', 'snagger', 'fireman'];
 export const TEST = { pass: 0x72a6b987, hall: { x: 3, y: 3, w: 24, h: 16 }, range: { x0: 27, y0: 1, x1: 54, y1: 17 }, dummy: [50.5, 7], day: 0.8, again: 1.5 };
 export const SCHOOL = {
   lock: 'school', targets: [[13.5, 4.5], [17.5, 9.5], [21, 6.5]], hits: 3, ammo: 48, low: 12, cut: 70, floor: 20, day: 0.3, again: 1.5,
@@ -345,7 +359,7 @@ export const PING_UI = { far: 60, hold: 0.22, dead: 24, max: 3 };
 export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
 export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
 export const NET = {
-  ver: 13,
+  ver: 14,
   port: 8789,
   back: 12,
   delay: 4,

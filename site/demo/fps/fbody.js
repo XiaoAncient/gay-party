@@ -1,5 +1,6 @@
 
 import { NO_LEGS, crawlPose, hordePose, hordeStep } from './fhorde.js';
+import { SPECIAL_CLAW } from './fspecial.js';
 import { MELEE } from '../../src/data/items.js';
 import { DOWNED } from '../../src/sim/combat.js';
 import { Medic, drawMed } from './fmed.js';
@@ -256,7 +257,7 @@ function claw(e, A, t, q) {
   const sway = Math.sin(A.breath * 0.9);
   const r = A.ready;
   const tall = e.type === 'mistman';
-  const style = CLAW[e.type];
+  const style = CLAW[e.type] ?? SPECIAL_CLAW[e.type];
   q[2] += (tall ? -17 : -11) - 6 * r + sway * 2 - Math.max(0, hit) * 22 + Math.max(0, -hit) * 10;
   q[7] = -78 + r * (tall ? 48 : 70) + sway * 5 + hit * -26 + Math.max(0, -hit) * 40;
   q[9] = -76 + r * (tall ? 42 : 62) - sway * 6 + hit * -30 + Math.max(0, -hit) * 34;
@@ -273,7 +274,8 @@ function claw(e, A, t, q) {
     q[12] += Math.sin(A.breath * 1.3) * style.sniff * 0.6 * (1 - go);
   }
   if (e.type === 'director' && hit) q[7] += 40 * Math.abs(hit);
-  const phase = e.charge?.phase;
+  if (style.heavy && hit) for (const i of [7, 9]) q[i] += hit < 0 ? -hit * 70 : -hit * 34;
+  const phase = { coil: 'windup', leap: 'run', land: 'stun' }[e.act?.[0]] ?? e.charge?.phase;
   const to = (k, v, w) => (A[k] = (A[k] ?? 0) + (v - (A[k] ?? 0)) * w);
   to('coil', phase === 'windup' ? 1 : 0, phase === 'windup' ? 0.25 : 0.4);
   to('leap', phase === 'run' ? 1 : 0, 0.4);
@@ -352,7 +354,7 @@ function drawBody(out, M, q, side, { man, tool, arms, gun, work, free, turn, bac
       put(`lower${n}`, 'lower', L);
       if (tool && s > 0) {
         put(`hand${n}`, 'hand', joint(L, 0, 0, LOWER));
-        out.add(`${man}.tool`, joint(L, 0, 0, LOWER, -55 * RAD), 1, `hand${n}`);
+        out.add(`${man}.tool`, joint(L, 0, 0, LOWER, tool === 'hang' ? 0 : -55 * RAD), 1, `hand${n}`);
       } else put(`hand${n}`, 'open', joint(L, 0, 0, LOWER));
     }
     return bones;
@@ -625,7 +627,7 @@ function workOf(e, A, t) {
 }
 export function drawScav(out, e, t, A = newAnim(e)) {
   if (four(e)) return four(e)[2](out, e, t, A, strikeAt(e, t));
-  const look = { gone: e.type === 'crawler' ? NO_LEGS : [], man: `man.${outfitOf(e)}`, tool: e.type === 'director', gun: e.gun?.id, hat: A.hat };
+  const look = { gone: e.type === 'crawler' ? NO_LEGS : [], man: `man.${outfitOf(e)}`, tool: e.type === 'director' || (e.type === 'snagger' && !['throw', 'pull'].includes(e.act?.[0]) && 'hang'), gun: e.gun?.id, hat: A.hat };
   const size = (M) => {
     const k = (e.beast && SHAPES[e.type]?.scale) || 1;
     return k === 1 ? M : { o: M.o, r: M.r.map((v) => v * k), u: M.u.map((v) => v * k), f: M.f.map((v) => v * k) };

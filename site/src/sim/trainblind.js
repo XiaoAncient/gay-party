@@ -2,6 +2,4 @@
 export function blindZombie() {
   throw new Error('網頁版沒有 blindZombie');
 }
-export function unaware() {
-  throw new Error('網頁版沒有 unaware');
-}
+export const unaware = () => false;

@@ -31,9 +31,10 @@ for (const [k, list] of Object.entries({ ...CITY_OUTFITS, ...HORDE_OUTFITS })) W
 export const outfitOf = (e) => {
   if (e.kind === 'player') return PALS + colorOf(e.color);
   const list = WHO[e.type] ?? WHO.scav;
+  if (e.type === 'armored') return list[e.vestOff || e.vest === 0 ? 1 : 0];
   return list[e.id % list.length];
 };
-export const hasHat = (e) => !['dead', 'mask', 'hood', 'hair', 'messy', 'hoodie', 'mad', 'own'].includes(OUTFITS[outfitOf(e)].head);
+export const hasHat = (e) => Boolean(OUTFITS[outfitOf(e)].makeHat) || !['dead', 'mask', 'hood', 'hair', 'messy', 'hoodie', 'mad', 'own'].includes(OUTFITS[outfitOf(e)].head);
 export const BAND = [1.5, 0.1, 0.07];
 const wave = (t, a, b) => 1 + 0.03 * Math.sin(t * a) + 0.022 * Math.sin(t * b + 1);
 function limb(g, y0, y1, prof, { p = 2.3, n = 14, folds = 0 } = {}) {
@@ -288,7 +289,9 @@ function head(o) {
       g.set('skin', [0.34, 0.04, 0.035]);
       g.loft([[-0.132, 0.03, 0.05, 0.034], [-0.112, 0.05, 0.068, 0.031], [-0.104, 0.045, 0.06, 0.032]].map(([y, a, b, z]) => flatRing(0, y, z, a, b, 2.2, 14)));
     }
-    return [g, new Geo(1)];
+    const hat = new Geo(3000);
+    o.makeHat?.(hat, o);
+    return [g, hat];
   }
   if (mask) {
     g.set('cloth', o.hat.map((c) => c * 0.75));
