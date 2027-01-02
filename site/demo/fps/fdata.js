@@ -163,6 +163,8 @@ export const NIGHT = {
   fade: 1.45,
   soft: 14, edge: 0.12,
   flash: 0.05,
+  core: { cone: [40, 24], soft: 6, bright: 2.1 }, spill: 0.32,
+  mates: { most: 3, bright: 2.2, far: 45, lens: [0.07, 7] },
 };
 export const FOES = ['scav', 'merc', 'boss', 'sniper', 'dog', 'zombie', 'mistman', 'foreman', 'bear',
   'elite', 'commander', 'sniperboss', 'director', 'patient', 'mutant', 'sewerhunter', 'sewerpouncer', 'sewerlurker', 'sewerboss'];

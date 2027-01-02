@@ -32,16 +32,20 @@ const n2 = (v) => v.toFixed(4);
 const VEC = (n, v) => `const vec3 ${n}=vec3(${v.map(n2).join(',')});\n`;
 const sl = Math.hypot(...LOOK.sun);
 export const SUN = LOOK.sun.map((v) => v / sl);
+const deg = (v) => Math.cos((v * Math.PI) / 180);
 const COMMON = `
+const vec2 MC=vec2(${n2(deg((NIGHT.core.cone[0] + NIGHT.core.soft) / 2))},${n2(deg((NIGHT.core.cone[0] - NIGHT.core.soft) / 2))});
 ${VEC('SUN', SUN)}${VEC('MOON', LOOK.moon)}${VEC('SKYUP', LOOK.skyUp)}${VEC('SKYDN', LOOK.skyDown)}${VEC('ROOM', LOOK.room)}${VEC('HOMEC', LOOK.home)}${VEC('ZEN', LOOK.zenith)}${VEC('HOR', LOOK.horizon)}${VEC('CLOUD', LOOK.cloud)}${VEC('HAZE', LOOK.haze)}${VEC('LAMP', LOOK.lamp)}${VEC('FLASH', LOOK.flash)}
 uniform vec3 eye; uniform float home; uniform float day; uniform float far; uniform float time; uniform sampler2D noise;
-uniform vec4 beam; uniform vec3 beamF; uniform vec3 beamO; uniform vec4 pts[6]; uniform vec4 mist; uniform float gloom;
+uniform vec4 beam; uniform vec3 core; uniform vec4 mates[3]; uniform vec4 mateF[3]; uniform vec3 beamF; uniform vec3 beamO; uniform vec4 pts[6]; uniform vec4 mist; uniform float gloom;
 vec3 gP;
 float lamp(vec3 p){ vec3 v=p-eye; float d=length(v); float k=d/beam.x; float a=k<0.6?mix(1.0,${n2(NIGHT.keep[0])},k/0.6):mix(${n2(NIGHT.keep[0])},${n2(NIGHT.keep[1])},min(1.0,(k-0.6)/0.4));
-  a*=1.0-smoothstep(1.0,${n2(NIGHT.fade)},k); a*=mix(${n2(NIGHT.edge)},1.0,smoothstep(beam.y,beam.z,dot(v,beamF)/max(d,1e-3))); return a*mix(0.5,1.0,smoothstep(0.4,4.5,d))*beam.w; }
+  a*=1.0-smoothstep(1.0,${n2(NIGHT.fade)},k); float s=mix(${n2(NIGHT.edge)},core.z>0.0?${n2(NIGHT.spill)}:1.0,smoothstep(beam.y,beam.z,dot(v,beamF)/max(d,1e-3))); a*=core.z>0.0?mix(s,core.z,smoothstep(core.x,core.y,dot(normalize(p-beamO),beamF))):s; return a*mix(0.5,1.0,smoothstep(0.4,4.5,d))*beam.w; }
 vec3 glow(vec3 N,float flat1){
   vec3 c=vec3(0.0);
   for(int i=0;i<6;i++){ if(pts[i].w<=0.0) continue; vec3 v=pts[i].xyz-gP; float d2=dot(v,v); c+=FLASH*pts[i].w*max(flat1,mix(0.3,1.0,smoothstep(0.1,0.16,dot(N,v)*inversesqrt(d2+1e-4))))/(1.0+d2*0.3); }
+  for(int i=0;i<3;i++){ if(mates[i].w<=0.0) break; vec3 v=gP-mates[i].xyz; float d=length(v); float k=d/mateF[i].w; if(k>1.15) continue; vec3 u=v/max(d,1e-3);
+    float a=mix(0.1,1.0,smoothstep(MC.x,MC.y,dot(u,mateF[i].xyz)))*smoothstep(0.55,0.8,dot(u,mateF[i].xyz))*(1.0-0.45*k)*(1.0-smoothstep(0.95,1.15,k)); c+=LAMP*mates[i].w*a*max(flat1,mix(0.3,1.0,step(0.1,-dot(N,u)))); }
   return c; }
 vec3 lights(vec3 N){ float k=smoothstep(0.30,0.34,dot(N,normalize(beamO-gP))); return LAMP*lamp(gP)*mix(${n2(INK.shade)},1.0,k)+glow(N,0.0); }
 vec3 ambient(vec3 N,float sky){ return (1.0-gloom)*(mix(SKYDN,SKYUP,step(0.3,N.y))+MOON*step(0.25,dot(N,SUN)))*sky*sky+ROOM+HOMEC*(home*sky*sky+day)*(N.y>0.4?1.0:N.y<-0.4?0.5:dot(N,SUN)>0.15?0.8:0.6); }

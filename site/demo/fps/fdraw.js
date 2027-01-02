@@ -23,8 +23,8 @@ import { SHINE } from './fshow.js';
 import { animate, drawScav, newAnim } from './fbody.js';
 import { shapeOf } from './fspec.js';
 import { flashSeen, flashSize, floorAt, groundStain, inside, muzzleSmoke, relative, severed, splash, stepGib, tracerOf } from './fgore.js';
-import { headOf } from './fray.js';
-import { lampOf } from './fsim.js';
+import { headOf, rayWorld } from './fray.js';
+import { dirOf, lampOf } from './fsim.js';
 import { extractDefs, extractStatus } from '../../src/sim/raid.js';
 import { B } from '../../src/sim/tiles.js';
 import { smokeRadius } from '../../src/sim/throwables.js';
@@ -1048,6 +1048,25 @@ export class View {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
+  mateLamps(me) {
+    const M = NIGHT.mates;
+    const mates = new Float32Array(12);
+    const mateF = new Float32Array(12);
+    this.lenses = [];
+    const list = this.w.home ? [] : (this.w.players ?? []).filter((e) => e !== this.w.player && e !== me && !e.dead && e.lamp !== false && this.place(e.x, e.y))
+      .map((e) => [Math.hypot(e.x - me.x, e.y - me.y), e]).filter(([d]) => d < M.far).sort((a, b) => a[0] - b[0]).slice(0, M.most);
+    list.forEach(([, e], i) => {
+      const at = this.muzzleOf(e);
+      if (!at) return;
+      const h = headOf(e);
+      const d = dirOf(e.yaw ?? e.angle, e.pitch ?? 0);
+      const wall = rayWorld(this.w, { x: e.x, y: e.y, z: h.z - 0.2 }, d, NIGHT.range, 'bullet');
+      mates.set([...at, M.bright], i * 4);
+      mateF.set([d.x, d.z, d.y, Math.min(NIGHT.range, (wall?.t ?? NIGHT.range) + 0.6)], i * 4);
+      this.lenses.push([at, [d.x, d.z, d.y]]);
+    });
+    return { mates, mateF };
+  }
   night(v, eye, B) {
     const { range, cone, dim } = lampOf(v.seat ?? this.w.player, this.w);
     const cos = (deg) => Math.cos((deg * Math.PI) / 180);
@@ -1062,8 +1081,13 @@ export class View {
     if (this.torch) put(this.torch.at, 0.28 * this.torch.k);
     if (this.w.horde) for (const [x, h, y, k] of hordeLights(this.w, eye, this.time)) put([x, h, y], k);
     for (const [, f] of near.slice(0, 2)) put([f.x, 0.7, f.y], (0.9 + 0.25 * Math.sin(this.time * 13 + f.x)) * Math.min(1, (f.dur - f.t) / 1.5));
+    const { core } = NIGHT;
+    const wide = core.cone[0] + (core.cone[1] - core.cone[0]) * (v.aim ?? 0);
+    const on = (v.seat ?? this.w.player).lamp !== false && !this.w.home;
     return {
       ...weather(this.w, range),
+      ...this.mateLamps(v.seat ?? this.w.player),
+      core: on ? [cos((wide + core.soft) / 2), cos((wide - core.soft) / 2), core.bright] : [0, 0, 0],
       beam: [range, cos(cone / 2 + NIGHT.soft / 2), cos(Math.max(1, cone / 2 - NIGHT.soft / 2)), (this.w.home ? HOME.torch : 1) * dim],
       beamF: B.f,
       beamO: eye.map((q, i) => q + B.r[i] * 0.22 + (i === 1 ? 0.2 : 0)),
@@ -1198,6 +1222,12 @@ export class View {
         continue;
       }
       this.quad(c, mul(B.r, s), mul(B.u, s), 1, [7, 4.2, 1.8], Math.random());
+    }
+    for (const [c, d] of this.lenses ?? []) {
+      const to = eye.map((q, i) => q - c[i]);
+      const k = Math.max(0, (to[0] * d[0] + to[1] * d[1] + to[2] * d[2]) / Math.max(0.1, Math.hypot(...to)));
+      const s = NIGHT.mates.lens[0] * (0.4 + k);
+      if (k > 0.1) this.quad(c, mul(B.r, s), mul(B.u, s), 8, [1, 0.93, 0.78].map((q) => q * NIGHT.mates.lens[1] * k));
     }
     if (this.flashes) this.flashes = this.flashes.filter((f) => f.t > 0);
   }
