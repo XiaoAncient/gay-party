@@ -9,7 +9,7 @@ import { streetPos } from './fstack.js';
 import { isNeedle } from '../../src/sim/stims.js';
 import { linesOf, lineText } from '../../src/data/voices.js';
 import { ENEMIES } from '../../src/data/enemies.js';
-import { BOOM_FAR, CALLS, DOORS, DRAW, FX, MOTOR, OT_PITCH, PELLETS, RELOAD, SAY, STEP } from './fdata.js';
+import { BLADES, BOOM_FAR, CALLS, DOORS, DRAW, FX, MOTOR, OT_PITCH, PELLETS, RELOAD, SAY, STEP } from './fdata.js';
 import { visitors } from './fcity.js';
 import { pressPlan } from './fhold.js';
 import { pressTime } from './fmodel.js';
@@ -745,7 +745,7 @@ export class Sfx {
       const k = clamp(Number(e.k) || 0, 0.05, 1);
       this.tone(3800, 3700, 1 + 2 * k, 0.06 * k, { rise: 0.02 });
       this.duck(1 - 0.8 * k, 0.6 + 1.2 * k, 0.5);
-    } else if (type === 'swing') this.fx('swing', { vol: 0.44, when: 0.05 }) || this.noise(0.16, 0.22, 1800, { type: 'bandpass', q: 0.8, rise: 0.03, when: 0.05 });
+    } else if (type === 'swing') this.fx(BLADES[e.weapon] ? `${BLADES[e.weapon]}sw` : 'swing', { vol: 0.44, when: 0.05 }) || this.noise(0.16, 0.22, 1800, { type: 'bandpass', q: 0.8, rise: 0.03, when: 0.05 });
     else if (type === 'throw') this.noise(0.18, 0.18, 900, { type: 'bandpass', q: 0.7, rise: 0.05 });
     else if (type === 'lamp') {
       this.noise(0.012, 0.3, e.on ? 5200 : 3800, { type: 'bandpass', q: 1.4, wet: 0.02, rise: 0.0006 });
@@ -875,8 +875,8 @@ export class Sfx {
       if (e.fire) return;
       if (e.melee) {
         const who = w.byId.get(e.by);
-        const dull = ENEMIES[who?.type]?.beast || ITEMS[who?.melee?.id]?.type === 'wrench';
-        if (dull || !this.fx('stab', o)) {
+        const blade = BLADES[who?.melee?.id];
+        if (ENEMIES[who?.type]?.beast || !this.fx(blade ? `${blade}hit` : 'stab', o)) {
           if (e.mine || e.me) {
             this.tone(150, 55, 0.12, 0.35);
             this.noise(0.08, 0.3, 700);
@@ -922,7 +922,7 @@ export class Sfx {
       else if (e.kind === 'molotov') for (let i = 0; i < 5; i++) this.tone(rnd(2500, 5000), 2000, rnd(0.03, 0.07), 0.2, { ...o, far: 30, type: 'triangle', when: Math.random() * 0.06 });
       else for (const [f, v, when] of [[1800, 0.25, 0], [1600, 0.15, 0.09]]) this.tone(f, f * 0.85, 0.06, v, { ...o, type: 'triangle', when });
     } else if (e.type === 'throw') this.noise(0.18, 0.4, 900, { at, far: 14, type: 'bandpass', q: 0.7, rise: 0.05 });
-    else if (e.type === 'swing') this.fx('swing', { at, far: 14 }) || this.noise(0.16, 0.5, 1800, { at, far: 14, type: 'bandpass', q: 0.8, rise: 0.03 });
+    else if (e.type === 'swing') this.fx(BLADES[e.weapon] ? `${BLADES[e.weapon]}sw` : 'swing', { at, far: 14 }) || this.noise(0.16, 0.5, 1800, { at, far: 14, type: 'bandpass', q: 0.8, rise: 0.03 });
     else if (e.type === 'lunge') this.beast(w.byId.get(e.id)?.type, 'alert', { ...at, z: 0.7 }, 28);
     else if (e.type === 'bite') {
       const o = { at: { ...at, z: 0.8 }, far: 18 };
