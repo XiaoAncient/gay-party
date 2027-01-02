@@ -7,6 +7,7 @@ import { weaponStats } from '../../src/sim/stats.js';
 import { capacity, secureSlots } from '../../src/sim/inventory.js';
 import { usedSlots } from '../../src/sim/stash.js';
 import { containerName } from '../../src/sim/containers.js';
+import { accuracy, best } from './facc.js';
 import { GUNPLAY, ownKeys } from './fdata.js';
 import { hasPic, pic } from './ficons.js';
 import { K, keyOf, pressed } from './fkeys.js';
@@ -18,15 +19,17 @@ export const insideOf = (kind) => INSIDE[kind] ?? 'cloth';
 export function notes(it) {
   const d = ITEMS[it.id];
   const w = d.cat === 'weapon' ? weaponStats(it) : null;
-  const k = d.pellets > 1 ? GUNPLAY.pellet : null;
-  const rare = GUNPLAY.raritySpread[d.rarity] ?? 1;
+  const q = w && accuracy(it, w);
+  const top = w && best(it, w);
   const fine = (v) => v.toFixed(v < 0.3 ? 2 : 1);
   return describe(it).map((s) =>
     s
       .replace(/^(✦ .*)爆頭率 \+(\d+)%/, (_, a, v) => `${a}爆頭傷害 +${v * GUNPLAY.deadeye}%`)
       .replace(/^爆頭率 .*?）　/, () => `爆頭 ×${headshotMult(d)}（瞄到頭就算）　`)
       .replace(/子彈速度 [\d.]+/, () => `子彈速度 ${Math.round(d.speed * GUNPLAY.speedMul)} 公尺/秒`)
-      .replace(/^散佈 .*?）/, () => `散佈 ${(w.spread * (k ?? GUNPLAY.hip) * rare).toFixed(1)}°（瞄準 ${fine(w.aimSpread * (k ?? GUNPLAY.aim) * rare)}°）`)
+      .replace(/^散佈 .*?）/, () => `散佈 ${q.hip.toFixed(1)}°（瞄準 ${fine(q.aim)}°）${top && (q.hip > top.hip * 1.001 || q.aim > top.aim * 1.001) ? `　配件裝齊 ${top.hip.toFixed(1)}°（瞄準 ${fine(top.aim)}°）` : ''}`)
+      .replace(/^((?:槍口|握把)的配件：.*)$/, (_, a) => `${a}、比較準（狙擊槍不變）`)
+      .replace(/(瞄準時|腰射)散佈 −(\d+)%/, (_, a, v) => `${a}比較準（狙擊槍散佈 −${v}%）`)
       .replace(/^F 丟出去/, () => K('B 丟出去'))
       .replace('面向門按 E', () => K('面向門按 F')),
   );

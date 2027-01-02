@@ -928,7 +928,11 @@ export class Sfx {
       this.noise(0.7, 0.8, 900, { at, far: 45, rise: 0.08 });
       this.tone(70, 40, 0.5, 0.5, { at, far: 45 });
     } else if (e.type === 'smoke') this.noise(1.6, 0.35, 2500, { at: { ...at, z: 0.2 }, far: 28, type: 'highpass', rise: 0.1 });
-    else if (e.type === 'land') {
+    else if (e.type === 'bonk') {
+      const k = Math.min(1, e.v / 9);
+      const o = { at, far: 12 + 14 * k, vol: 0.25 + 0.75 * k };
+      if (!this.fx('bounce', o)) this.tone(1700, 1450, 0.06, 0.25 * o.vol, { at, far: o.far, type: 'triangle' });
+    } else if (e.type === 'land') {
       const o = { at: { ...at, z: 0.1 }, far: 20 };
       if (e.kind === 'decoy') decoySong(this, { ...at, z: 0.1 });
       else if (e.kind === 'molotov') for (let i = 0; i < 5; i++) this.tone(rnd(2500, 5000), 2000, rnd(0.03, 0.07), 0.2, { ...o, far: 30, type: 'triangle', when: Math.random() * 0.06 });

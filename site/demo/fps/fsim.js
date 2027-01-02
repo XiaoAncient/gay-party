@@ -8,8 +8,9 @@ import { moveCircle, resolveCircle } from '../../src/sim/collision.js';
 import { updateNpc, canSee as canSee2D } from '../../src/sim/ai.js';
 import { updateBeast } from '../../src/sim/beasts.js';
 import { seekOn } from './fseek.js';
-import { updateThrowables } from '../../src/sim/throwables.js';
-import { hurlSpeed, windUp } from './fthrow.js';
+import { accuracy } from './facc.js';
+import { toss, updateBalls } from './fball.js';
+import { windUp } from './fthrow.js';
 import { updateRaid } from '../../src/sim/raid.js';
 import { emitNoise, pruneNoises } from '../../src/sim/noise.js';
 import { closeDoor, openDoor, unlockDoor } from '../../src/sim/doors.js';
@@ -211,7 +212,7 @@ export function stepAll(w, cmds) {
   }
   pruneNoises(w);
   flyBullets(w);
-  updateThrowables(w, DT);
+  updateBalls(w);
   for (const p of w.players) stepPlayer(w, p, cmds.get(p.id) ?? emptyCmd());
   launch(w);
   updateRaid(w, DT);
@@ -387,15 +388,11 @@ export function spreadOf(w, p) {
   const G = GUNPLAY;
   const ammo = AMMO[inst.ammoId];
   const move = p.moving ? (p.sprinting ? 5 : 2.5) * G.move * (1 - 0.7 * p.aim) * (p.crouching ? 0.5 : 1) : 0;
-  const base = def.spread * (1 - p.aim);
-  const aim = def.aimSpread * p.aim;
-  const deg = (ammo?.pellets ?? def.pellets) > 1 ? (base + aim) * G.pellet : base * G.hip + aim * G.aim;
+  const q = accuracy(inst, def, { plain: Boolean(w.horde), pellets: ammo?.pellets ?? def.pellets });
+  const deg = q.hip * (1 - p.aim) + q.aim * p.aim;
   const mul = currentSpread({ ...p, bloom: 0, aimError: 0 }, { spread: 1, aimSpread: 1, type: def.type }, true, false);
   const air = p.hop > 0 ? JUMP.spread * (1 - 0.5 * p.aim) : 0;
-  return (deg * (G.raritySpread[def.rarity] ?? 1) * mul * (p.prone ? G.proneSpread : 1) + move + air) * (ammo?.spreadMul ?? 1) + p.bloom * G.bloom * (1 - 0.6 * p.aim);
-}
-export function throwAt(p) {
-  return p.pitch < -0.02 ? clamp(p.eye / Math.tan(-p.pitch), 1, HURL.far) : HURL.far;
+  return (deg * mul * (p.prone ? G.proneSpread : 1) + move + air) * (ammo?.spreadMul ?? 1) + p.bloom * G.bloom * (1 - 0.6 * p.aim);
 }
 function walk(w, p, input) {
   walking(w, p, () => updatePlayer(w, p, input, DT));
@@ -576,7 +573,7 @@ export function stepBody(w, p, c, move) {
   const ready = readyOf(p);
   const cw = gunOf(p);
   if (p.hop > 0) p.stepAcc = 0;
-  let reach = c.throw ? throwAt(p) : 10;
+  let reach = 10;
   let spot = null;
   if (cw?.def.launcher && !c.throw) {
     spot = rayWorld(w, eyeOf(p), dirOf(yaw, p.pitch), cw.def.range, 'bullet');
@@ -588,7 +585,7 @@ export function stepBody(w, p, c, move) {
     sprint: run, aiming: c.aiming, fireHeld: c.fire && ready, firePressed: c.firePressed && ready,
     interactPressed: c.use, interactHeld: c.useHeld, ping: c.ping, reloadPressed: c.reload, ammoPressed: c.ammo, healPressed: c.heal, throw: c.throw, slot: c.slot, actions: c.actions,
   });
-  if (w.nextThrowId !== id0) for (const g of w.throwables) if (g.id >= id0 && g.owner === p.id) farther(p, g, spot, reach);
+  if (w.nextThrowId !== id0) for (const g of w.throwables) if (g.id >= id0 && g.owner === p.id) farther(w, p, g, spot, yaw);
   if (w.wells) climb(w, p);
   p.angle = yaw;
   if (p.vault) vaulting(w, p);
@@ -605,9 +602,9 @@ export function stepBody(w, p, c, move) {
   }
   updateLean(w, p, c, p.sprinting);
 }
-function farther(p, g, spot, reach) {
+function farther(w, p, g, spot, yaw) {
   if (g.energy) return;
-  if (!g.shell) return void Object.assign(g, { left: reach, speed: hurlSpeed(reach) });
+  if (!g.shell) return void toss(w, g, eyeOf(p), yaw, p.pitch);
   const from = p.eye - SHELL.low;
   const to = spot ? clamp(p.eye + Math.sin(p.pitch) * spot.t, 0.05, SHELL.top) : 0.05;
   const all = Math.max(1, g.left);

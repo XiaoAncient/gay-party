@@ -155,7 +155,8 @@ export const FREE_KIT = {
 };
 export const MATE = { blade: [0.56, 0.05], med: [0.52, -0.1], arm: 1.75, idle: [0.13, 0.4, 0.27], rest: [0.3, 0.76, 0.16], mouth: [0.27, 0.02], fore: 0.26, swap: { put: 0.34, grab: 0.24, left: 0.45, hurry: 1.7, drop: 0.3 }, elbow: 9 };
 export const MED = { slow: [0.16, 0.2, 0.16], fast: [0.07, 0.07, 0.14], drop: 0.36, turns: 5 };
-export const HURL = { ready: 0.46, leave: 0.11, end: 0.34, cue: { pin: 0.19, light: 0.01 }, hand: [0.09, 0.11, 0.14], fly: [1.9, 1.5], trail: 3.2, hop: [[0.3, 0.2], [0.48, 0.06]], foe: [0.3, 0.3], far: 25, air: 1.2 };
+export const HURL = { ready: 0.46, leave: 0.11, end: 0.34, cue: { pin: 0.19, light: 0.01 }, hand: [0.09, 0.11, 0.14], fly: [1.9, 1.5], trail: 3.2, hop: [[0.3, 0.2], [0.48, 0.06]], foe: [0.3, 0.3] };
+export const BALL = { speed: 18.5, g: 16, up: 0.21, low: 0.1, out: 0.35, r: 0.05, floor: [0.4, 0.6], wall: [0.5, 0.8], settle: 0.9, drag: 7, stop: 0.3, slide: 4, soft: 1.2, most: 12, lay: 0.15 };
 export const SHELL = { big: 2.1, out: 0.9, side: 0.16, low: 0.16, lob: 0.04, arc: [0.1, 4], top: 2.6, puff: [0.2, 0.06, 1.9, 1.5, 0.3], clear: 11, tail: 2.2 };
 export const DOWN = { stow: 0.14, hands: 0.5, up: 0.28, kneel: 0.34, dip: 0.55, jolt: 2.6, roll: 0.13, stride: 0.95, look: [0.7, 1.15, 2.1, 2.6], press: [0.62, 0.74], pair: 2, shot: 0.7 };
 export const NIGHT = {
@@ -288,6 +289,8 @@ export const GUNPLAY = {
   speedMul: 4,
   rangeMul: 1.8,
   sniperReach: 130,
+  loose: { hip: 1.7, aim: 2.5, pellet: 1.5 },
+  share: { hip: { laser: 0.5, grip: 0.25, muzzle: 0.25 }, aim: { sight: 0.5, grip: 0.25, muzzle: 0.25 } }, dotShare: 0.7,
   raritySpread: { common: 1, uncommon: 0.93, rare: 0.86, epic: 0.79, legendary: 0.72 },
   rarityKick: { common: 1, uncommon: 0.92, rare: 0.84, epic: 0.76, legendary: 0.68 },
   proneSpread: 0.67,
@@ -425,7 +428,7 @@ export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
 export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
 export const ownKeys = (s) => s.replace(/按 Z/g, '按 V');
 export const NET = {
-  ver: 19,
+  ver: 20,
   port: 8789,
   back: 12,
   delay: 4,

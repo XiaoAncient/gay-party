@@ -7,6 +7,8 @@ import { HALF, STEP_T, between, hop, wellTop } from './fstack.js';
 import { B, F, isStructure } from '../../src/sim/tiles.js';
 const ROOF_T = 0.2;
 export const ROOF_TOP = WALL_H + ROOF_T;
+export const roofThick = (w, tx, ty) => (w.stacks?.some((s) => tx >= s.x && ty >= s.y && tx < s.x + s.w && ty < s.y + s.h) ? 20 : ROOF_T);
+const GLASS = [{ z0: 0, z1: 20 }];
 export function findRoofs(map, buildings = [], maxCells = 260) {
   const { w, h, floor, block } = map;
   const roof = new Uint8Array(w * h);
@@ -115,7 +117,8 @@ export function rayWorld(w, o, d, max, mode, skipBush = false) {
     if (!map.inBounds(tx, ty)) return { t: a, tx, ty, b: B.WALL };
     const i = ty * map.w + tx;
     const id = map.block[i];
-    const parts = id === B.NONE ? null : partsAt(w, tx, ty, id);
+    const thrown = mode === 'throw';
+    const parts = id === B.NONE || (thrown && id === B.BUSH) ? null : thrown && id === B.WINDOW ? GLASS : partsAt(w, tx, ty, id);
     let t = -1;
     let what = id;
     if (deep) {
@@ -126,7 +129,7 @@ export function rayWorld(w, o, d, max, mode, skipBush = false) {
     }
     if (parts && !(skipBush && id === B.BUSH && tx === sx && ty === sy)) {
       for (const e of parts) {
-        if (!e[mode]) continue;
+        if (!thrown && !e[mode]) continue;
         const c = e.r ? circle(o.x, o.y, d.x, d.y, e.cx, e.cy, e.r) : e.x0 === undefined ? null : rect(o.x, o.y, d.x, d.y, e);
         if (!c && (e.r || e.x0 !== undefined)) continue;
         const p = c ? Math.max(a, c[0]) : a;
@@ -138,7 +141,7 @@ export function rayWorld(w, o, d, max, mode, skipBush = false) {
     }
     if (roof[i] && !was) {
       const top = ceilAt(map, tx, ty);
-      const u = band(o.z, d.z, a, b, top, top + ROOF_T);
+      const u = band(o.z, d.z, a, b, top, top + (thrown ? roofThick(w, tx, ty) : ROOF_T));
       if (u >= 0 && (t < 0 || u < t)) {
         t = u;
         what = -2;
@@ -189,7 +192,7 @@ function shaft(w, W, was, o, d, a, b, id, tx) {
   return T ? { t: end, gate: hop(W, T) } : { t: end, b: B.WALL };
 }
 function pass(w, o, d, max, mode, { t, gate }) {
-  if (mode === 'bullet') return { t, tx: 0, ty: 0, b: 0, gate };
+  if (mode !== 'sight') return { t, tx: 0, ty: 0, b: 0, gate };
   const u = t + 1e-4;
   const next = { x: o.x + d.x * u + gate.x, y: o.y + d.y * u + gate.y, z: o.z + d.z * u - gate.z };
   const h = max > u ? rayWorld(w, next, d, max - u, mode) : null;

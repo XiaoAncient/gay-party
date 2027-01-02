@@ -27,6 +27,7 @@ import { headOf, rayWorld } from './fray.js';
 import { dirOf, lampOf } from './fsim.js';
 import { extractDefs, extractStatus } from '../../src/sim/raid.js';
 import { B } from '../../src/sim/tiles.js';
+import { BALL } from './fdata.js';
 import { smokeRadius } from '../../src/sim/throwables.js';
 import { WEAPONS } from '../../src/data/items.js';
 import { CLIMB, DRAW, FLASH, GORE, GUNPLAY, HOME, HURL, MOVES, NIGHT, QUALITY, SCHOOL, SHELL, TEST, TOWER } from './fdata.js';
@@ -1077,7 +1078,7 @@ export class View {
     (this.flashes ?? []).slice(-2).forEach((f) => f.at && put(f.at, 0.8));
     for (const b of this.booms) if (b.t < 0.35 && this.place(b.x, b.y) === STAY) put([b.x, 1.1, b.y], (b.white ? 16 : 9) * (1 - b.t / 0.35) ** 2);
     const near = (this.w.fires ?? []).filter((f) => this.place(f.x, f.y) === STAY).map((f) => [Math.hypot(f.x - eye[0], f.y - eye[2]), f]).filter(([d]) => d < 45).sort((a, b) => a[0] - b[0]);
-    for (const g of this.w.throwables) if (g.kind === 'molotov' && !g.landed && !g.shell && this.place(g.x, g.y) === STAY) put([g.x, this.flight(g)[0], g.y], 0.7);
+    for (const g of this.w.throwables) if (g.kind === 'molotov' && !g.landed && !g.shell && this.place(g.x, g.y) === STAY) put([g.x, this.flight(g)[0] + (g.ball ? 0 : this.w.wells ? liftAt(this.w, g.x, g.y) : 0), g.y], 0.7);
     if (this.torch) put(this.torch.at, 0.28 * this.torch.k);
     if (this.w.horde) for (const [x, h, y, k] of hordeLights(this.w, eye, this.time)) put([x, h, y], k);
     for (const [, f] of near.slice(0, 2)) put([f.x, 0.7, f.y], (0.9 + 0.25 * Math.sin(this.time * 13 + f.x)) * Math.min(1, (f.dur - f.t) / 1.5));
@@ -1239,16 +1240,18 @@ export class View {
     const near = (x, y) => Math.hypot(x - eye[0], y - eye[2]) < Math.min(v.far, 60) && this.place(x, y) === STAY;
     for (const o of visitors(w, this.time)) if (o.zone === this.zone && Math.hypot(o.x - eye[0], o.y - eye[2]) < v.far + 20) out.push({ list: o.list, sky: 1 });
     for (const id of this.landed?.keys() ?? []) if (!w.throwables.some((g) => g.id === id)) this.landed.delete(id);
+    for (const id of this.ways?.keys() ?? []) if (!w.throwables.some((g) => g.id === id)) this.ways.delete(id);
     for (const g of w.throwables) {
       if (g.energy || !near(g.x, g.y) || (!g.landed && (g.shell ? Math.hypot(g.x - g.ox, g.y - g.oy) < SHELL.out : g.t < 0.08))) continue;
       const x = (g.px ?? g.x) + (g.x - (g.px ?? g.x)) * v.alpha;
       const y = (g.py ?? g.y) + (g.y - (g.py ?? g.y)) * v.alpha;
-      const h = this.flight(g)[0] + (w.wells ? liftAt(w, x, y) : 0);
+      const way = g.ball ? this.way(g, v) : null;
+      const h = way ? way.at[1] : this.flight(g)[0] + (w.wells ? liftAt(w, x, y) : 0);
       const kind = g.shell ? 'grenade' : g.kind;
       const a = Math.atan2(g.dy, g.dx);
-      const roll = g.landed ? (1 - Math.min(1, this.flight(g)[1] / HURL.hop.at(-1)[0])) ** 2 * 7 : g.t * 9;
+      const roll = way ? way.turn : g.landed ? (1 - Math.min(1, this.flight(g)[1] / HURL.hop.at(-1)[0])) ** 2 * 7 : g.t * 9;
       const [sx, sy] = g.shell ? sideOf(g, x, y) : [0, 0];
-      let M = joint(facing(x + sx, h, y + sy, a), 0, 0, 0, g.shell ? 0 : roll, 0, g.landed && !g.shell && kind !== 'decoy' ? 1.45 : 0);
+      let M = joint(facing(x + sx, h, y + sy, a), 0, 0, 0, g.shell ? 0 : roll, 0, way ? way.lay * (kind === 'decoy' ? 0 : 1.45) : g.landed && !g.shell && kind !== 'decoy' ? 1.45 : 0);
       if (g.landed && kind === 'decoy') {
         const s = w.time * 9.8;
         Object.assign(M, joint(facing(x, 0.085 + Math.abs(Math.sin(s)) * 0.025, y, a + Math.PI + Math.sin(s * 0.5) * 0.5), 0, 0, 0, 0, 0, Math.sin(s) * 0.22));
@@ -1272,7 +1275,25 @@ export class View {
     }
     return out;
   }
+  way(g, v) {
+    this.ways ??= new Map();
+    const k = v.alpha ?? 1;
+    const at = [g.px + (g.x - g.px) * k, g.pz + (g.z - g.pz) * k, g.py + (g.y - g.py) * k];
+    let q = this.ways.get(g.id);
+    if (!q) this.ways.set(g.id, (q = { at, past: [], turn: 0, lay: 0, t: this.time, d: 0, out: 0 }));
+    if (q.t === this.time && q.past.length) return q;
+    const moved = Math.hypot(...at.map((u, i) => u - q.at[i]));
+    if (moved > 4) q.past.length = 0;
+    const low = g.landed || Math.abs(g.z - g.pz) < 0.004;
+    q.lay += ((low ? 1 : 0) - q.lay) * Math.min(1, Math.max(0, this.time - q.t) / BALL.lay);
+    q.turn += Math.min(moved, 1) * (0.5 + 5 * q.lay);
+    Object.assign(q, { at, t: this.time, d: q.d + (moved > 4 ? 0 : moved) });
+    q.past.unshift({ at, d: q.d });
+    while (q.past.length > 2 && q.d - q.past.at(-1).d > HURL.trail) q.past.pop();
+    return q;
+  }
   flight(g) {
+    if (g.ball) return [(g.z ?? 0) - BALL.r + 0.04, g.landed ? 9 : 0];
     if (!g.landed || g.shell || g.kind === 'decoy') return [heightOf(g)[0], g.landed ? 9 : 0];
     this.landed ??= new Map();
     if (!this.landed.has(g.id)) this.landed.set(g.id, this.time);
@@ -1304,13 +1325,16 @@ export class View {
       if (g.landed) {
         if (g.kind === 'decoy' || g.kind === 'molotov' || !(v.dt > 0) || Math.random() > v.dt * 14) continue;
         const q = () => Math.random() - 0.5;
-        this.bits.push({ kind: 2, a: 0.3, x, y, z: up + this.flight(g)[0] + 0.08, vx: q() * 0.1, vy: q() * 0.1, vz: 0.35, s: 0.05, t: 0.9, life: 0.9, col: [0.5, 0.5, 0.48], g: 0, grow: 3 });
+        this.bits.push({ kind: 2, a: 0.3, x, y, z: (g.ball ? 0 : up) + this.flight(g)[0] + 0.08, vx: q() * 0.1, vy: q() * 0.1, vz: 0.35, s: 0.05, t: 0.9, life: 0.9, col: [0.5, 0.5, 0.48], g: 0, grow: 3 });
         continue;
       }
+      const past = g.ball ? this.way(g, v).past : null;
+      if (past && past.length < 2) continue;
       const gone = Math.hypot(x - (g.ox ?? x), y - (g.oy ?? y));
       const n = 9;
-      const long = Math.min(HURL.trail, Math.max(0, gone - 0.7));
+      const long = past ? past[0].d - past.at(-1).d : Math.min(HURL.trail, Math.max(0, gone - 0.7));
       const at = (i) => {
+        if (past) return alongPath(past, (long * i) / n);
         const back = (long * i) / n;
         const o = { ...g, x: x - g.dx * back, y: y - g.dy * back, left: (g.left ?? 0) + back };
         return [o.x, heightOf(o)[0] + up, o.y];
@@ -1572,6 +1596,14 @@ function sideOf(g, x, y) {
   const gone = Math.hypot(x - (g.ox ?? x), y - (g.oy ?? y));
   const k = g.hz ? SHELL.side * (1 - Math.min(1, gone / Math.max(0.5, gone + (g.left ?? 0)))) : 0;
   return [-g.dy * k, g.dx * k];
+}
+export function alongPath(past, back) {
+  const to = past[0].d - back;
+  for (let i = 1; i < past.length; i++) {
+    const [a, b] = [past[i - 1], past[i]];
+    if (b.d <= to) return a.at.map((q, j) => q + (b.at[j] - q) * (a.d > b.d ? (a.d - to) / (a.d - b.d) : 0));
+  }
+  return past.at(-1).at;
 }
 function heightOf(g) {
   if (g.landed) return [g.shell ? g.hz?.[1] ?? 0.5 : 0.04];
