@@ -1,5 +1,6 @@
 
 import { Guide, GUIDES } from '../../src/ui/guide.js';
+import { K, keysVer } from './fkeys.js';
 export const TEXT = {
   safe: {
     title: '新手指引：安全屋',
@@ -45,19 +46,19 @@ export class FpsGuide extends Guide {
     return this.context === 'safe' && !this.done[2];
   }
   render() {
-    const sig = [this.context, this.done, this.current, this.finishT > 0, this.hiddenByUser].join('|');
+    const sig = [this.context, this.done, this.current, this.finishT > 0, this.hiddenByUser, keysVer()].join('|');
     if (sig === this.sig) return;
     this.sig = sig;
     const g = TEXT[this.context];
     this.root.classList.toggle('mini', this.hiddenByUser);
-    if (this.hiddenByUser) return this.root.replaceChildren(make('div', 'foot', '新手指引（按 O 顯示）'));
+    if (this.hiddenByUser) return this.root.replaceChildren(make('div', 'foot', K('新手指引（按 O 顯示）')));
     const n = this.done.filter(Boolean).length;
     const end = this.finishT > 0;
     this.root.replaceChildren(make('div', 'title', `${g.title}　${end ? '完成！' : `${n}/${g.steps.length}`}`));
     if (end) return;
     const list = make('ol', '');
     const left = g.steps.map((s, i) => [s, i]).filter(([, i]) => !this.done[i]).slice(0, NEXT);
-    list.append(...left.map(([s, i]) => make('li', i === this.current ? 'now' : '', s)));
-    this.root.append(make('div', 'intro', g.intro), list, make('div', 'foot', 'O 藏起來'));
+    list.append(...left.map(([s, i]) => make('li', i === this.current ? 'now' : '', K(s))));
+    this.root.append(make('div', 'intro', g.intro), list, make('div', 'foot', K('O 藏起來')));
   }
 }

@@ -252,3 +252,15 @@ button:disabled { opacity: 0.5; cursor: default; }
 #crit { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px 6px #a8160a; animation: crit 1s ease-in-out infinite alternate; }
 @keyframes crit { from { opacity: 0.1; } to { opacity: 0.45; } }
 .row input[type=checkbox] { flex: none; width: 22px; height: 22px; }
+
+/* 選單：自訂按鍵 */
+#bindbox summary { margin: 22px 0 10px; padding-bottom: 5px; font-size: 15px; font-weight: 900; color: #fff6da; border-bottom: 3px solid var(--ink); cursor: pointer; }
+#bindbox summary:focus-visible { outline: 3px solid #fff6da; outline-offset: 2px; }
+#bindhelp, #binds > p { font-size: 14px; line-height: 1.7; color: #e7dfc8; margin: 4px 0 8px; }
+#binds > p { min-height: 24px; color: var(--gold); }
+.bind-box h3 { margin: 12px 0 2px; font-size: 14px; color: #b9b199; }
+.bind { display: flex; align-items: center; gap: 12px; padding: 3px 0; border-bottom: 1px solid rgba(255, 246, 218, .12); font-size: 14px; }
+.bind span { flex: 1; color: #e7dfc8; }
+.bind button { flex: none; min-width: 104px; margin: 0; padding: 7px 10px; font-size: 14px; }
+.bind button.mine { background: var(--gold); color: #15140f; }
+.bind button.wait { background: #fff6da; color: #15140f; }

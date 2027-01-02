@@ -5,6 +5,7 @@ import { PLAYER_COLORS, colorOf } from '../../src/data/players.js';
 import { project } from './fmarks.js';
 import { headOf } from './fray.js';
 import { seenFrom } from './fstack.js';
+import { K } from './fkeys.js';
 const NAME_FAR = 90;
 const make = (cls, text = '') => Object.assign(document.createElement('div'), { className: cls, textContent: text });
 const css = (c) => PLAYER_COLORS[colorOf(c)].css;
@@ -14,12 +15,12 @@ export function helpText(w) {
   if (p.dead || p.result) return null;
   if (p.downed) {
     const left = Math.ceil(p.downed.t);
-    return p.downed.revive > 0 ? { text: `隊友正在扶你起來　剩 ${left} 秒`, k: p.downed.revive } : { text: `你倒地了，${w.horde ? '左鍵用手槍還擊，' : ''}等隊友來扶　剩 ${left} 秒`, k: 0 };
+    return p.downed.revive > 0 ? { text: `隊友正在扶你起來　剩 ${left} 秒`, k: p.downed.revive } : { text: `你倒地了，${w.horde ? K('{fire}用手槍還擊，') : ''}等隊友來扶　剩 ${left} 秒`, k: 0 };
   }
   const mate = downedMateNear({ ...w, players: [p, ...(w.pals ?? [])] }, p);
   if (!mate) return null;
   const k = p.reviveFrac ?? 0;
-  return k > 0 ? { text: `正在扶${mate.name}　不要動`, k } : { text: `F　按住 ${Math.round(reviveTime(p))} 秒扶起${mate.name}（站著不動）`, k: 0 };
+  return k > 0 ? { text: `正在扶${mate.name}　不要動`, k } : { text: K`F　按住 ${Math.round(reviveTime(p))} 秒扶起${mate.name}（站著不動）`, k: 0 };
 }
 export function chaseCam(e, t, yaw, pitch, hit) {
   const at = { x: e.px + (e.x - e.px) * t, y: e.py + (e.y - e.py) * t, z: (e.downed || e.prone ? 0.5 : 1.5) + (e.hop ?? 0) + (e.lift ?? 0) };
@@ -113,7 +114,7 @@ export class Pals {
       this.bar.firstChild.style.width = `${h.k * 100}%`;
     }
     this.set('hurt', Boolean(p.downed), (on) => this.down.classList.toggle('bad', on));
-    this.set('spect', v.spect ? (w.watch ? `正在看　${w.watch.name}${w.watch.down ? '（倒地了）' : ''}　生命 ${Math.ceil(w.watch.hp)}/${Math.round(w.watch.max)}\nA、D 換人　${w.horde ? '下一回合開始你就回來' : 'Esc 離開'}` : w.horde ? '下一回合開始你就回來' : '沒有隊友可以看了\nEsc 離開') : '', (s) => {
+    this.set('spect', v.spect ? (w.watch ? K`正在看　${w.watch.name}${w.watch.down ? '（倒地了）' : ''}　生命 ${Math.ceil(w.watch.hp)}/${Math.round(w.watch.max)}\nA、D 換人　${w.horde ? '下一回合開始你就回來' : 'Esc 離開'}` : w.horde ? '下一回合開始你就回來' : '沒有隊友可以看了\nEsc 離開') : '', (s) => {
       this.watch.hidden = !s;
       this.watch.textContent = s;
     });

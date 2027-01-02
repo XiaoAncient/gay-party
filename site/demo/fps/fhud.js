@@ -22,29 +22,31 @@ import { ZM } from '../../src/sim/zombies.js';
 import { HIT, LOW, RELOAD, SAY, SCHOOL } from './fdata.js';
 import { PING_STYLE } from '../../src/render/pings.js';
 import { pic } from './ficons.js';
+import { K, keyOf, keysVer, pressed } from './fkeys.js';
 const $ = (id) => document.getElementById(id);
 const lockKeyName = (lock) => Object.values(ITEMS).find((d) => d.cat === 'key' && d.lock === lock)?.name ?? '鑰匙';
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 export const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
-export const THROW_KEYS = [['frag', 'G', '手榴彈'], ['flash', 'V', '閃光彈'], ['molotov', 'X', '汽油彈'], ['smoke', 'B', '煙霧彈'], ['decoy', 'V', '誘餌娃娃']];
+export const THROW_KEYS = [['frag', 'frag', '手榴彈'], ['flash', 'flash', '閃光彈'], ['molotov', 'molotov', '汽油彈'], ['smoke', 'smoke', '煙霧彈'], ['decoy', 'flash', '誘餌娃娃']];
+const SLOT_KEYS = ['slot1', 'slot2', 'slot3', 'quick4'];
 const DIRS = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
 export function promptText(t, w) {
   if (!t) return '';
   if (t.kind[0] === 'z') return zombiePrompt(t, w);
-  if (t.kind === 'door') return t.open ? 'F　關門（按住：慢慢關，沒有聲音）' : 'F　開門（按住：慢慢開，沒有聲音）';
+  if (t.kind === 'door') return t.open ? K('F　關門（按住：慢慢關，沒有聲音）') : K('F　開門（按住：慢慢開，沒有聲音）');
   if (t.kind === 'locked' && t.lock === SCHOOL.lock) return '先把這一段做完，門就會開';
-  if (t.kind === 'locked') return t.key ? `F　開鎖（${ITEMS[t.key].name}；按住：慢慢開，沒有聲音）` : `鎖住了：要「${lockKeyName(t.lock)}」`;
-  if (t.kind === 'generator') return t.started ? '發電機運轉中' : 'F　啟動發電機（很吵）';
-  if (t.kind === 'container') return t.c.kind === 'stashbox' ? 'F　打開倉庫' : `F　搜索 ${containerName(t.c)}`;
-  if (t.kind === 'breaker') return t.on ? '電閘拉下來了（下水道有電）' : '按住 F　拉電閘（3 秒，很大聲）';
-  if (t.kind === 'portal' && t.locked) return t.key ? `F　打開人孔蓋下去（${ITEMS[t.key].name}，用掉）` : `人孔蓋鎖住了：要「${lockKeyName(t.portal.lock)}」`;
-  if (t.kind === 'portal') return `F　${t.portal.zone === 0 ? '進入' : ''}${t.portal.label}${t.portal.kind === 'door' ? '（按住：慢慢開，沒有聲音）' : ''}`;
-  if (t.kind === 'reloader') return 'F　裝彈台（用身上的火藥做子彈）';
-  if (t.kind === 'trader') return 'F　和商人說話、交易';
-  if (t.kind === 'bench') return 'F　工作檯（修理・改造・配件・做子彈・分解・升級）';
-  if (t.kind === 'dummy') return `F　換假人的防彈衣：現在 ${t.cls ? `${t.cls} 級` : '沒穿'}（Shift＋F 往回）`;
-  if (t.kind === 'exit') return 'F　出發';
-  if (t.kind === 'read') return t.what === 'maps' ? 'F　看地圖' : 'F　看牆上的筆記（基礎知識）';
+  if (t.kind === 'locked') return t.key ? K`F　開鎖（${ITEMS[t.key].name}；按住：慢慢開，沒有聲音）` : `鎖住了：要「${lockKeyName(t.lock)}」`;
+  if (t.kind === 'generator') return t.started ? '發電機運轉中' : K('F　啟動發電機（很吵）');
+  if (t.kind === 'container') return t.c.kind === 'stashbox' ? K('F　打開倉庫') : K`F　搜索 ${containerName(t.c)}`;
+  if (t.kind === 'breaker') return t.on ? '電閘拉下來了（下水道有電）' : K('按住 F　拉電閘（3 秒，很大聲）');
+  if (t.kind === 'portal' && t.locked) return t.key ? K`F　打開人孔蓋下去（${ITEMS[t.key].name}，用掉）` : `人孔蓋鎖住了：要「${lockKeyName(t.portal.lock)}」`;
+  if (t.kind === 'portal') return K`F　${t.portal.zone === 0 ? '進入' : ''}${t.portal.label}${t.portal.kind === 'door' ? '（按住：慢慢開，沒有聲音）' : ''}`;
+  if (t.kind === 'reloader') return K('F　裝彈台（用身上的火藥做子彈）');
+  if (t.kind === 'trader') return K('F　和商人說話、交易');
+  if (t.kind === 'bench') return K('F　工作檯（修理・改造・配件・做子彈・分解・升級）');
+  if (t.kind === 'dummy') return K`F　換假人的防彈衣：現在 ${t.cls ? `${t.cls} 級` : '沒穿'}（Shift＋F 往回）`;
+  if (t.kind === 'exit') return K('F　出發');
+  if (t.kind === 'read') return t.what === 'maps' ? K('F　看地圖') : K('F　看牆上的筆記（基礎知識）');
   return '';
 }
 export function wayTo(w, p, e) {
@@ -84,7 +86,7 @@ export function extractInfo(w, i) {
 export function toastOf(e, w) {
   if (w.horde && e.type[0] === 'z') return zombieToast(e, w);
   const def = (id) => extractDefs(w).find((q) => q.id === id);
-  if (e.type === 'notice') return e.me ? [e.text, '', 1.8] : null;
+  if (e.type === 'notice') return e.me ? [pressed(e.text), '', 1.8] : null;
   if (e.type === 'extractOpen') {
     const q = def(e.extract);
     if (e.kind === 'train') return [`${q?.name ?? '火車'}${q?.arrive ?? '進站'}了！停 60 秒`, 'good', 3];
@@ -98,7 +100,7 @@ export function toastOf(e, w) {
   const who = () => w.byId.get(e.id)?.name ?? w.team?.find((m) => m.id === e.id)?.name ?? '隊友';
   if (w.horde && !w.pve && e.type === 'downed') return ['倒下了：自救中…（能力飲料都沒了）', 'warn', 3];
   if (w.horde && !w.pve && e.type === 'revived') return ['自救：你自己站起來了（能力飲料都沒了）', 'good', 3];
-  if (e.type === 'downed') return e.me ? ['你倒地了！等隊友來扶', 'bad', 3] : [`${who()}倒地了！快去扶他（按住 F）`, 'bad', 3];
+  if (e.type === 'downed') return e.me ? ['你倒地了！等隊友來扶', 'bad', 3] : [K`${who()}倒地了！快去扶他（按住 F）`, 'bad', 3];
   if (e.type === 'revived') return [e.me ? '隊友把你扶起來了' : `${who()}站起來了`, 'good', 2];
   if (e.type === 'join' && !e.me) return [`${e.name || '有人'}加入了`, '', 2.5];
   if (e.type === 'leave' && !e.me) return [`${who()}離開了`, '', 2.5];
@@ -110,7 +112,7 @@ export function toastOf(e, w) {
     return side ? [`${ITEMS[e.item].name}的藥效過了：${side.name} ${side.time} 秒`, 'warn', 2.5] : null;
   }
   return {
-    bleedStart: ['開始流血（按 H 治療）', 'bad', 1.8], fracture: [e.limb === 'arm' ? '手骨折了！開槍會不準（用夾板治）' : '腳骨折了！不能跑（用夾板治）', 'warn', 2.2],
+    bleedStart: [K('開始流血（按 H 治療）'), 'bad', 1.8], fracture: [e.limb === 'arm' ? '手骨折了！開槍會不準（用夾板治）' : '腳骨折了！不能跑（用夾板治）', 'warn', 2.2],
     boneFixed: ['骨折固定好了', 'good', 1.6], burnStart: ['身上著火了！', 'warn', 1.6], extinguish: ['火熄了', 'good', 1.4],
     armorBreak: [e.head ? '頭盔被打壞了！' : '防彈衣被打壞了！', 'warn', 2],
   }[e.type] ?? null;
@@ -238,7 +240,7 @@ export class Hud {
     const blind = p.blind?.t > 0 ? Math.min(1, p.blind.t / Math.min(1.5, p.blind.max)) : 0;
     this.set('blind', blind.toFixed(2), (q) => ($('blind').style.opacity = q));
     const low = lowOf(p);
-    if (low > this.low && !w.safehouse && !p.downed && !p.dead) this.say(low === 2 ? '生命危險！快治療（H）' : '生命低於一半！', 'bad', 2.2);
+    if (low > this.low && !w.safehouse && !p.downed && !p.dead) this.say(low === 2 ? K('生命危險！快治療（H）') : '生命低於一半！', 'bad', 2.2);
     this.low = low;
     show('crit', low === 2);
     this.text('hp', String(Math.ceil(p.hp)));
@@ -248,7 +250,7 @@ export class Hud {
     const worn = [p.helmet, p.armor].filter(Boolean).map((it) => `${ITEMS[it.id].name} ${Math.ceil(it.dur)}/${Math.round(it.max)}`);
     this.text('worn', worn.join('\n'));
     const bone = [p.fracture?.leg ? '腳骨折（不能跑）' : '', p.fracture?.arm ? '手骨折（開槍不準）' : ''].filter(Boolean).join('、');
-    const ill = [p.bleeding ? '流血中　按 H 治療' : '', bone && `${bone}　用夾板治療`, p.burn ? '著火了' : ''].filter(Boolean);
+    const ill = [p.bleeding ? K('流血中　按 H 治療') : '', bone && `${bone}　用夾板治療`, p.burn ? '著火了' : ''].filter(Boolean);
     this.text('ill', ill.join('\n'));
     const good = (p.stims ?? []).map((s) => `${ITEMS[s.id]?.name ?? ''} ${Math.ceil(s.t)} 秒`);
     const bad = (p.sides ?? []).map((s) => `${s.id === 'overdose' ? OVERDOSE.name : MEDS[s.id]?.side?.name ?? ''} ${Math.ceil(s.t)} 秒`);
@@ -265,21 +267,21 @@ export class Hud {
     this.text('mag', mag);
     this.set('dry', mag === '0', (q) => $('mag').classList.toggle('dry', q));
     this.text('all', spare);
-    this.text('loading', cw && p.reloadT > 0 ? (p.press ? '壓子彈中　R 停' : '換彈中') : '');
+    this.text('loading', cw && p.reloadT > 0 ? (p.press ? K('壓子彈中　R 停') : '換彈中') : '');
     this.set('ammoid', `${name}|${rarity}`, () => {
       $('ammoid').textContent = name;
       $('ammoid').style.color = rarity ? RARITY[rarity].color : '';
     });
-    this.set('slots', [p.weapons[0]?.id, p.weapons[1]?.id, p.melee?.id, p.weapons[2]?.id, p.slot].join(), () => {
-      $('slots').replaceChildren(...[p.weapons[0], p.weapons[1], p.melee, ...(p.weapons[2] ? [p.weapons[2]] : [])].map((it, i) => make('i', `${i === p.slot ? 'on' : ''}${it ? '' : ' none'}`, `${i + 1} ${it ? ITEMS[it.id].name : ['主武器', '副武器', '近戰'][i]}`)));
+    this.set('slots', [p.weapons[0]?.id, p.weapons[1]?.id, p.melee?.id, p.weapons[2]?.id, p.slot, keysVer()].join(), () => {
+      $('slots').replaceChildren(...[p.weapons[0], p.weapons[1], p.melee, ...(p.weapons[2] ? [p.weapons[2]] : [])].map((it, i) => make('i', `${i === p.slot ? 'on' : ''}${it ? '' : ' none'}`, `${keyOf(SLOT_KEYS[i])} ${it ? ITEMS[it.id].name : ['主武器', '副武器', '近戰'][i]}`)));
     });
-    const bombs = THROW_KEYS.map(([k, key, name]) => [key, name, p.inv.reduce((n, it) => n + (throwableOf({ inv: [it] }, k) ? it.n : 0), 0)]).filter(([, , n]) => n);
+    const bombs = THROW_KEYS.map(([k, key, name]) => [keyOf(key), name, p.inv.reduce((n, it) => n + (throwableOf({ inv: [it] }, k) ? it.n : 0), 0)]).filter(([, , n]) => n);
     this.text('bombs', bombs.map(([key, name, n]) => `${key} ${name} ${n}`).join('　'));
     const quick = v.quick.map((id, i) => [id, i, id ? p.inv.reduce((n, it) => n + (it.id === id ? it.n : 0), 0) : 0]).filter(([id, i, n]) => id && n && !(i === 0 && p.weapons[2]));
-    this.set('quick', quick.join('|'), () => {
+    this.set('quick', `${quick.join('|')}|${keysVer()}`, () => {
       $('quick').replaceChildren(...quick.map(([id, i, n]) => {
         const box = make('span', `r-${ITEMS[id].rarity}`);
-        box.append(make('b', '', String(i + 4)), pic(id, ITEMS[id].name) ?? '', make('em', '', String(n)));
+        box.append(make('b', '', keyOf(`quick${i + 4}`)), pic(id, ITEMS[id].name) ?? '', make('em', '', String(n)));
         return box;
       }));
     });
@@ -319,7 +321,7 @@ export class Hud {
     }
     if (w.test) {
       const on = [w.test.god && '無敵', w.test.ammo && '子彈無限', w.test.see && '全亮'].filter(Boolean).join('、');
-      this.text('time', `測試房間　P 打開面板${on ? `\n${on}` : ''}`);
+      this.text('time', K`測試房間　P 打開面板${on ? `\n${on}` : ''}`);
       return this.map.draw(w, this.pings);
     }
     if (w.school) {

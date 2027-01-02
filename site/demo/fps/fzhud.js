@@ -8,6 +8,7 @@ import { PAP, papText } from '../../src/sim/stats.js';
 import { BOSS, zombiesLeft } from '../../src/sim/zombies.js';
 import { FACES } from '../../src/render/faces.js';
 import { ZOMB } from './fdata.js';
+import { K } from './fkeys.js';
 const NS = 'http://www.w3.org/2000/svg';
 const nameOf = (id) => ITEMS[id]?.name ?? WEAPONS[id]?.name ?? '';
 const RANK = { mini: '小 Boss', final: '最終 Boss' };
@@ -24,41 +25,41 @@ const tower = (t) => (t.tkind === 'flame' || t.flame ? '火焰塔' : '機槍塔'
 export function zombiePrompt(t, w) {
   const { zm, player: p } = w ?? {};
   const noPower = (name) => `${name}：沒有電（${zm?.dark > 0 ? `停電中，還要撐 ${zm.dark} 回合` : '先去停屍間開發電機'}）`;
-  if (t.kind === 'zpower') return t.on ? '發電機運轉中' : zm?.dark > 0 ? `停電中：發電機修不好（還要撐 ${zm.dark} 回合）` : 'F　開啟發電機（能力飲料機要有電才能用）';
+  if (t.kind === 'zpower') return t.on ? '發電機運轉中' : zm?.dark > 0 ? `停電中：發電機修不好（還要撐 ${zm.dark} 回合）` : K('F　開啟發電機（能力飲料機要有電才能用）');
   if (t.kind === 'zperk') {
     const k = PERKS[t.perk];
-    return t.has ? `已經喝過${k.name}了` : !t.power ? noPower(k.name) : `F　喝${k.name}（${t.price} 分）：${k.desc}`;
+    return t.has ? `已經喝過${k.name}了` : !t.power ? noPower(k.name) : K`F　喝${k.name}（${t.price} 分）：${k.desc}`;
   }
   if (t.kind === 'zpap') {
     const lv = t.level ?? 0;
-    return !t.power ? noPower('強化台') : !t.weapon ? '強化台：手上要拿著槍' : t.done ? '這把已經強化到最高了（兩次）' : `F　${lv ? '再強化一次' : '強化'} ${nameOf(t.weapon)}（${t.price} 分）：${papText(lv + 1)}`;
+    return !t.power ? noPower('強化台') : !t.weapon ? '強化台：手上要拿著槍' : t.done ? '這把已經強化到最高了（兩次）' : K`F　${lv ? '再強化一次' : '強化'} ${nameOf(t.weapon)}（${t.price} 分）：${papText(lv + 1)}`;
   }
   if (t.kind === 'ztrap') {
     const name = TRAP_NAME[t.trap] ?? '陷阱';
     return !t.open ? `${name}：門還沒打開` : !t.power ? noPower(name) : t.left > 0 ? `${name}開著（剩 ${Math.ceil(t.left)} 秒）`
-      : t.cool > 0 ? `${name}冷卻中（${Math.ceil(t.cool)} 秒後可以再開）` : `F　開${name}（${t.price} 分）：門口的殭屍走過去會一直扣血，開 ${TRAP.dur} 秒（人走過去也會受傷）`;
+      : t.cool > 0 ? `${name}冷卻中（${Math.ceil(t.cool)} 秒後可以再開）` : K`F　開${name}（${t.price} 分）：門口的殭屍走過去會一直扣血，開 ${TRAP.dur} 秒（人走過去也會受傷）`;
   }
   if (t.kind === 'zturret') {
     const name = tower(t);
-    return t.has ? `身上已經帶著一座${p?.zturret === 2 ? '火焰塔' : '機槍塔'}了（按 B 放在面前）` : t.placed ? `你已經有一座${name}了（站在旁邊按 B 收回、按 F 升級；壞了按 F 修理）`
-      : t.tkind === 'flame' ? `F　買火焰塔（${t.price} 分）：按 B 放在面前，噴火燒附近的殭屍\n站在旁邊按 F 升級（最高 Lv${TURRET_MAX_LV}）；燃料用完按 F 加（${FLAME_FUEL} 分），壞了按 F 修理（${FLAME_FIX} 分）`
-        : `F　買機槍塔（${t.price} 分）：按 B 放在面前，自動打附近的殭屍\n站在旁邊按 F 升級（最高 Lv${TURRET_MAX_LV}）；會被殭屍打壞，壞了按 F 修理（${TURRET_FIX} 分）`;
+    return t.has ? K`身上已經帶著一座${p?.zturret === 2 ? '火焰塔' : '機槍塔'}了（按 B 放在面前）` : t.placed ? K`你已經有一座${name}了（站在旁邊按 B 收回、按 F 升級；壞了按 F 修理）`
+      : t.tkind === 'flame' ? K`F　買火焰塔（${t.price} 分）：按 B 放在面前，噴火燒附近的殭屍\n站在旁邊按 F 升級（最高 Lv${TURRET_MAX_LV}）；燃料用完按 F 加（${FLAME_FUEL} 分），壞了按 F 修理（${FLAME_FIX} 分）`
+        : K`F　買機槍塔（${t.price} 分）：按 B 放在面前，自動打附近的殭屍\n站在旁邊按 F 升級（最高 Lv${TURRET_MAX_LV}）；會被殭屍打壞，壞了按 F 修理（${TURRET_FIX} 分）`;
   }
   if (t.kind === 'zfix' || t.kind === 'zfuel' || t.kind === 'zup') {
     const who = !w || t.owner === p?.id ? '' : `（${w.byId?.get(t.owner)?.name ?? '隊友'} 的）`;
-    return t.kind === 'zfuel' ? `F　幫火焰塔${who}加燃料（${t.price} 分）　燃料還有 ${Math.round((t.fuel ?? 0) * 100)}%`
-      : t.kind === 'zup' ? `F　升級${tower(t)}${who}：Lv${t.level} → Lv${t.level + 1}（${t.price} 分）　轉得更快、${t.tkind === 'flame' ? '噴得更快' : '射得更快'}、傷害更高`
-        : `F　修理${tower(t)}${who}（${t.price} 分）`;
+    return t.kind === 'zfuel' ? K`F　幫火焰塔${who}加燃料（${t.price} 分）　燃料還有 ${Math.round((t.fuel ?? 0) * 100)}%`
+      : t.kind === 'zup' ? K`F　升級${tower(t)}${who}：Lv${t.level} → Lv${t.level + 1}（${t.price} 分）　轉得更快、${t.tkind === 'flame' ? '噴得更快' : '射得更快'}、傷害更高`
+        : K`F　修理${tower(t)}${who}（${t.price} 分）`;
   }
-  if (t.kind === 'zlamp') return 'F　關燈（那個燈我不會關你幫我關）';
-  if (t.kind === 'zwindow') return t.boards < 6 ? `按住 F　修窗戶（${t.boards}/6 片木板）` : '';
-  if (t.kind === 'zbuy') return t.has ? `F　補子彈：${nameOf(t.weapon)}（${t.price} 分）` : `F　買 ${nameOf(t.weapon)}（${t.price} 分）`;
-  if (t.kind === 'zdoor') return `F　打開門，往${t.area}（${t.price} 分）`;
-  if (t.kind === 'zammo') return !t.weapon ? '彈藥箱：手上要拿著槍' : t.used ? '彈藥箱：這一回合用過了' : `F　彈藥箱：補滿 ${nameOf(t.weapon)}（${t.price} 分，每回合一次）`;
+  if (t.kind === 'zlamp') return K('F　關燈（那個燈我不會關你幫我關）');
+  if (t.kind === 'zwindow') return t.boards < 6 ? K`按住 F　修窗戶（${t.boards}/6 片木板）` : '';
+  if (t.kind === 'zbuy') return t.has ? K`F　補子彈：${nameOf(t.weapon)}（${t.price} 分）` : K`F　買 ${nameOf(t.weapon)}（${t.price} 分）`;
+  if (t.kind === 'zdoor') return K`F　打開門，往${t.area}（${t.price} 分）`;
+  if (t.kind === 'zammo') return !t.weapon ? '彈藥箱：手上要拿著槍' : t.used ? '彈藥箱：這一回合用過了' : K`F　彈藥箱：補滿 ${nameOf(t.weapon)}（${t.price} 分，每回合一次）`;
   if (t.kind === 'zbox') {
-    if (!t.rolling) return `F　神秘箱：隨機一把槍（${t.price} 分）`;
+    if (!t.rolling) return K`F　神秘箱：隨機一把槍（${t.price} 分）`;
     if (!t.mine) return '神秘箱：別人在抽';
-    return t.ready && t.weapon ? `F　拿 ${nameOf(t.weapon)}` : '神秘箱轉動中…';
+    return t.ready && t.weapon ? K`F　拿 ${nameOf(t.weapon)}` : '神秘箱轉動中…';
   }
   return '';
 }
@@ -88,7 +89,7 @@ export function zombieToast(e, w) {
   }
   if (e.type === 'zsplit') return ['縫合怪裂開了！3 隻碎塊全部打死才算', 'bad', 2.5];
   if (e.type === 'zotCast') return e.k === 'harmony' ? [e.ff ? `公司和諧是不好的：${OT.harmony.dur} 秒內隊友的子彈會打到彼此！` : '公司和諧是不好的：同事們一起撲過來了！', 'bad', 2.5] : CAST[e.k] ? [...CAST[e.k], 2.5] : null;
-  if (e.type === 'zotLamp') return e.on ? ['朱老師：那個燈我不會關你幫我關（去關燈，按 F；不關畫面會越來越亮）', 'warn', 3.5] : [e.by === w?.player?.id ? '燈關掉了（做白工）' : '燈關掉了', '', 2];
+  if (e.type === 'zotLamp') return e.on ? [K('朱老師：那個燈我不會關你幫我關（去關燈，按 F；不關畫面會越來越亮）'), 'warn', 3.5] : [e.by === w?.player?.id ? '燈關掉了（做白工）' : '燈關掉了', '', 2];
   if (e.type === 'zotRehire') return ['CCW 被回聘了（血剩一半）', '', 2.5];
   if (e.type === 'zotCall' && ENEMIES[e.kind]) return [`AI wang 叫 ${ENEMIES[e.kind].name} 來加班了`, 'warn', 2.5];
   if (e.type === 'zotEnd') return e.how === 'pay' ? null : ['00:00 AI wang 下班了：明、明天繼續（這一回合什麼都沒有）', '', 4];
@@ -97,12 +98,12 @@ export function zombieToast(e, w) {
   if (e.type === 'zammo') return [`${nameOf(e.weapon)}：子彈補滿了`, '', 2];
   if (e.type === 'zperk' && PERKS[e.perk]) return [`喝了${PERKS[e.perk].name}：${PERKS[e.perk].desc}`, 'good', 3];
   if (e.type === 'zpap') return [`${nameOf(e.weapon)}${PAP[(e.level ?? 1) - 1]?.name ?? ''}好了：${papText(e.level)}`, 'good', 4];
-  if (e.type === 'zturret') return [e.flame ? '火焰塔放好了：會噴火燒附近的殭屍（燃料用完按 F 加）' : '機槍塔放好了：會一直打，被殭屍打壞了按 F 修理', 'good', 3];
-  if (e.type === 'zturretBreak') return [`你的${tower(e)}被打壞了！走過去按 F 修理（${e.flame ? FLAME_FIX : TURRET_FIX} 分）`, 'bad', 3.5];
-  if (e.type === 'zfuelOut') return [`火焰塔沒有燃料了！走過去按 F 加（${FLAME_FUEL} 分）`, 'warn', 3];
+  if (e.type === 'zturret') return [e.flame ? K('火焰塔放好了：會噴火燒附近的殭屍（燃料用完按 F 加）') : K('機槍塔放好了：會一直打，被殭屍打壞了按 F 修理'), 'good', 3];
+  if (e.type === 'zturretBreak') return [K`你的${tower(e)}被打壞了！走過去按 F 修理（${e.flame ? FLAME_FIX : TURRET_FIX} 分）`, 'bad', 3.5];
+  if (e.type === 'zfuelOut') return [K`火焰塔沒有燃料了！走過去按 F 加（${FLAME_FUEL} 分）`, 'warn', 3];
   if (e.type === 'zturretFix') return [e.fuel ? '燃料加滿了' : '修好了', 'good', 2];
   if (e.type === 'zturretUp') return [`${tower(e)}升到 Lv${e.level}${e.level >= TURRET_MAX_LV ? '（最高了）' : ''}`, 'good', 2.5];
-  if (e.type === 'zgun') return [e.weapon === 'throw_decoy' ? '拿到 誘餌娃娃：按 V 丟出去' : `拿到 ${nameOf(e.weapon)}`, 'good', 2.5];
+  if (e.type === 'zgun') return [e.weapon === 'throw_decoy' ? K('拿到 誘餌娃娃：按 V 丟出去') : `拿到 ${nameOf(e.weapon)}`, 'good', 2.5];
   return null;
 }
 export function roundText(w) {
@@ -272,7 +273,7 @@ export class ZombieHud {
         return b;
       }));
     }
-    const has = w.player.zturret ? `身上有一座${w.player.zturret === 2 ? '火焰塔' : '機槍塔'}：按 B 放在面前` : '';
+    const has = w.player.zturret ? K`身上有一座${w.player.zturret === 2 ? '火焰塔' : '機槍塔'}：按 B 放在面前` : '';
     if (this.tower.textContent !== has) this.tower.textContent = has;
     const rows = (w.net ? w.zm.players ?? [] : w.players).map((q) => [q.id === w.player.id, q.name, q.pts ?? 0, q.zkills ?? q.kills ?? 0]);
     const key = JSON.stringify(rows);

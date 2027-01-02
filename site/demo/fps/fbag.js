@@ -9,6 +9,7 @@ import { usedSlots } from '../../src/sim/stash.js';
 import { containerName } from '../../src/sim/containers.js';
 import { GUNPLAY, ownKeys } from './fdata.js';
 import { hasPic, pic } from './ficons.js';
+import { K, keyOf, pressed } from './fkeys.js';
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 export const BLANK = new Proxy({}, { get: () => 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' });
 const GHOST = { w0: 'rifle_ar', w1: 'pistol_service', melee: 'melee_knife', armor: 'armor_military', helmet: 'helmet_military', backpack: 'bag_military' };
@@ -18,14 +19,16 @@ export function notes(it) {
   const d = ITEMS[it.id];
   const w = d.cat === 'weapon' ? weaponStats(it) : null;
   const k = d.pellets > 1 ? GUNPLAY.pellet : null;
+  const rare = GUNPLAY.raritySpread[d.rarity] ?? 1;
+  const fine = (v) => v.toFixed(v < 0.3 ? 2 : 1);
   return describe(it).map((s) =>
     s
       .replace(/^(✦ .*)爆頭率 \+(\d+)%/, (_, a, v) => `${a}爆頭傷害 +${v * GUNPLAY.deadeye}%`)
       .replace(/^爆頭率 .*?）　/, () => `爆頭 ×${headshotMult(d)}（瞄到頭就算）　`)
       .replace(/子彈速度 [\d.]+/, () => `子彈速度 ${Math.round(d.speed * GUNPLAY.speedMul)} 公尺/秒`)
-      .replace(/^散佈 .*?）/, () => `散佈 ${(w.spread * (k ?? GUNPLAY.hip)).toFixed(1)}°（瞄準 ${(w.aimSpread * (k ?? GUNPLAY.aim)).toFixed(1)}°）`)
-      .replace(/^F 丟出去/, 'B 丟出去')
-      .replace('面向門按 E', '面向門按 F'),
+      .replace(/^散佈 .*?）/, () => `散佈 ${(w.spread * (k ?? GUNPLAY.hip) * rare).toFixed(1)}°（瞄準 ${fine(w.aimSpread * (k ?? GUNPLAY.aim) * rare)}°）`)
+      .replace(/^F 丟出去/, () => K('B 丟出去'))
+      .replace('面向門按 E', () => K('面向門按 F')),
   );
 }
 export function rowsOf(line) {
@@ -34,7 +37,7 @@ export function rowsOf(line) {
   return out.some(([k]) => k) ? out : [[null, line]];
 }
 export function helpOf(looting, safe = false) {
-  const close = ['F／Tab／Esc', '關閉'];
+  const close = [K('F／Tab／Esc'), '關閉'];
   const use = ['右鍵', '使用、裝備'];
   const half = ['Ctrl＋左鍵', looting ? '拿一半、槍退彈' : '切一半、槍退彈'];
   const sec = ['Shift＋左鍵', looting ? '放進安全包' : '放進、拿出安全包'];
@@ -76,6 +79,7 @@ export function loadNo(it, gun) {
 }
 export const tipText = (t) => t
   .replace('Shift＋點', 'Shift＋左鍵').replace('Ctrl＋點', 'Ctrl＋左鍵').replace('點一下拿回背包', '左鍵拿回背包')
+  .replace(/^快捷欄：按 ([4-8]) /, (_, n) => `快捷欄：按 ${keyOf(`quick${n}`)} `)
   .replace('或點一下使用（用背包裡的），右鍵清掉', '或按右鍵使用（用背包裡的），Shift＋右鍵清掉');
 export function fillTip(tip, it, more = []) {
   const d = ITEMS[it.id];
@@ -89,7 +93,7 @@ export function fillTip(tip, it, more = []) {
     else stats.append(make('p', /^[✦◆]/.test(v) ? 'mark' : '', v));
   }
   tip.className = `tooltip r-${d.rarity}`;
-  tip.replaceChildren(head, stats, make('div', 't-desc', ownKeys(d.desc)), ...more);
+  tip.replaceChildren(head, stats, make('div', 't-desc', pressed(ownKeys(d.desc))), ...more);
   tip.hidden = false;
 }
 export function placeTip(tip, root, e) {
@@ -110,7 +114,6 @@ export class Bag extends InventoryUI {
     $('.inv-self').append(this.el.quickRow);
     $('.inv-panel').prepend(body);
     this.el.secTitle.querySelector('.sec-note').textContent = '死了也帶得出去';
-    this.el.quickRow.querySelector('.sec-note').textContent = '把醫療用品拖進來，按 4～8 或右鍵使用';
     for (const h of root.querySelectorAll('h3')) h.classList.add('head');
     this.el.help.replaceChildren();
     this.el.help.addEventListener('animationend', () => this.el.help.classList.remove('nudge'));
@@ -180,6 +183,8 @@ export class Bag extends InventoryUI {
       if (id === c.id && c.revealed > n) E.lootGrid.children[c.revealed - 1]?.classList.add('fresh');
       this.found = [c.id, c.revealed];
     } else this.found = [null, 0];
+    this.el.quickRow.querySelector('.sec-note').textContent = K('把醫療用品拖進來，按 4～8 或右鍵使用');
+    this.el.quickRow.querySelectorAll('.q-key').forEach((q, i) => (q.textContent = keyOf(`quick${i + 4}`)));
     E.help.replaceChildren(...helpOf(Boolean(c), this.safe).map(([k, s]) => {
       const q = make('span');
       q.append(make('kbd', '', k), s);

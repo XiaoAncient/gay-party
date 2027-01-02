@@ -9,6 +9,7 @@ import { stashRoom } from '../../src/sim/stash.js';
 import { AMMO, ITEMS, WEAPONS } from '../../src/data/items.js';
 import { AWARE, DT, FREE_KIT, SCHOOL } from './fdata.js';
 import { partsOf } from './ftips.js';
+import { K, capped, keysVer } from './fkeys.js';
 const W = 59;
 const H = 40;
 const EXIT = 'S1';
@@ -96,7 +97,7 @@ const SNEAK = {
   calm: ['蹲下，從他背後繞過去', '按 [C] 蹲著走比較安靜。躲在樹叢和石頭後面，走到南邊的門'],
   white: ['他好像看到什麼了', '準星旁邊的弧線指著他。停下來，躲到東西後面'],
   yellow: ['黃色：他起疑了，會過來看', '別開槍，躲到他看不到的地方，等弧線消失'],
-  red: ['紅色：被發現了！', '躲到石頭後面打倒他。[右鍵] 瞄準、[左鍵] 開槍，打頭最痛'],
+  red: ['紅色：被發現了！', '躲到石頭後面打倒他。[{aim}] 瞄準、[{fire}] 開槍，打頭最痛'],
   lost: ['他看不到你了，還在找', '他會到你不見的地方附近找。換個位置，等他放棄，或趁機打倒他'],
 };
 const FIGHT = {
@@ -141,7 +142,7 @@ function show(w, e) {
   s.brief += DT;
 }
 export const LESSONS = [
-  { id: 'shoot', area: 'range', list: '打靶：右鍵瞄準、左鍵開槍', say: (w) => ['打中靶子', `[右鍵] 瞄準、[左鍵] 開槍。再打中 ${Math.max(0, SCHOOL.hits - w.school.hits)} 次`],
+  { id: 'shoot', area: 'range', list: '打靶：{aim}瞄準、{fire}開槍', say: (w) => ['打中靶子', `[{aim}] 瞄準、[{fire}] 開槍。再打中 ${Math.max(0, SCHOOL.hits - w.school.hits)} 次`],
     done: (w) => w.school.hits >= SCHOOL.hits, at: ({ targets: [t] }) => ({ id: 'target', x: t.x, y: t.y, h: 1.4, r: 0.6 }) },
   { id: 'reload', area: 'range', list: '換彈：R', say: () => ['換彈', '按 [R]。真的打起來要先躲好再換，換到一半不能開槍'],
     done: (w) => w.school.loaded && !(w.player.reloadT > 0) },
@@ -343,15 +344,16 @@ export class SchoolGuide {
     const n = (this.current = w.school.n);
     this.root.hidden = this.tip.hidden = !visible || n >= LESSONS.length;
     if (this.root.hidden) return;
-    const sig = `${n}${this.hiddenByUser}`;
+    const sig = `${n}${this.hiddenByUser}${keysVer()}`;
     if (sig !== this.sig) {
+      this.line = '';
       this.sig = sig;
       this.root.classList.toggle('mini', this.hiddenByUser);
-      if (this.hiddenByUser) this.root.replaceChildren(make('div', 'foot', '新手教學（按 O 顯示）'));
+      if (this.hiddenByUser) this.root.replaceChildren(make('div', 'foot', K('新手教學（按 O 顯示）')));
       else {
         const list = make('ol', '');
-        list.append(...LESSONS.slice(n, n + 3).map((q, i) => make('li', i ? '' : 'now', q.list)));
-        this.root.replaceChildren(make('div', 'title', `新手教學　${n}/${LESSONS.length}`), make('div', 'intro', '死了會從這一段重來，裝備不會掉。'), list, make('div', 'foot', 'O 藏起來'));
+        list.append(...LESSONS.slice(n, n + 3).map((q, i) => make('li', i ? '' : 'now', K(q.list))));
+        this.root.replaceChildren(make('div', 'title', `新手教學　${n}/${LESSONS.length}`), make('div', 'intro', '死了會從這一段重來，裝備不會掉。'), list, make('div', 'foot', K('O 藏起來')));
       }
     }
     const [title, text] = LESSONS[n].say(w);
@@ -360,7 +362,7 @@ export class SchoolGuide {
     Object.assign(this, { step, at: w.time });
     this.line = `${title}|${text}`;
     const say = make('div', 'say');
-    say.append(...partsOf(text).map(([k, q]) => (k ? make('kbd', '', q) : q)));
+    say.append(...partsOf(capped(text)).map(([k, q]) => (k ? make('kbd', '', q) : q)));
     this.tip.replaceChildren(make('b', '', title), say);
   }
 }

@@ -7,6 +7,7 @@ import { inSight } from './fripple.js';
 import { wayTo } from './fhud.js';
 import { LESSONS } from './fschool.js';
 import { SOLIDS, SPOT } from './fdata.js';
+import { K, keysVer } from './fkeys.js';
 const make = (tag, cls, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 const highOf = (b) => {
   const parts = SOLIDS[b]?.parts;
@@ -137,7 +138,7 @@ export class Spot {
       }
       return this.target && ringOf(this.target, view);
     }
-    if (step.cap && this.cap.textContent !== step.cap) this.cap.textContent = step.cap;
+    if (step.cap && this.cap.textContent !== K(step.cap)) this.cap.textContent = K(step.cap);
     this.cap.hidden = !step.cap;
     this.root.hidden = false;
     if (!this.ui || (this.uiT -= dt) <= 0) {
@@ -173,10 +174,10 @@ export class Spot {
     if (ring.off !== null) way.style.transform = `translate(${ring.x.toFixed(1)}px, ${ring.y.toFixed(1)}px) rotate(${ring.off.toFixed(2)}rad)`;
     const d = step.at ? Math.hypot(this.target.x - p.x, this.target.y - p.y) : 0;
     tag.hidden = Boolean(step.at) && d < SPOT.reach && ring.off === null;
-    const say = [typeof step.say === 'string' ? step.say : step.say(w), step.at && `${Math.round(d)} m`].filter(Boolean).join('　');
-    if (say !== this.say) {
-      this.say = say;
-      tag.replaceChildren(...(step.keys ?? []).map((q) => make('kbd', '', q)), say);
+    const say = [K(typeof step.say === 'string' ? step.say : step.say(w)), step.at && `${Math.round(d)} m`].filter(Boolean).join('　');
+    if (`${say}${keysVer()}` !== this.say) {
+      this.say = `${say}${keysVer()}`;
+      tag.replaceChildren(...(step.keys ?? []).map((q) => make('kbd', '', K(q))), say);
       this.size = null;
     }
     if (tag.hidden) return;

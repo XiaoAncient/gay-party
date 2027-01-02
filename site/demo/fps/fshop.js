@@ -16,6 +16,7 @@ import { CaseView } from './fcaseui.js';
 import { casesOf } from './fcase.js';
 import { CASE } from './fitems.js';
 import { TestView } from './ftest.js';
+import { K, pressed } from './fkeys.js';
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 const TABS = [...PLACES.map((id) => [id, MAPS[id].name]), ['guide', '基礎知識']];
 const QUIET = ['repair', 'tab', 'upgrade', 'reroll', 'refine', 'craft', 'craftatt', 'craftmed', 'aid', 'dismantle', 'ins', 'unins', 'insback', 'rtab', 'fieldcraft'];
@@ -45,7 +46,7 @@ export function chartOf(map) {
   return charts[map];
 }
 const BENCHES = { forest: '炸藥庫、獵人小屋裡有裝彈台', mine: '火藥庫、獵寮裡有裝彈台', city: '槍械店、下水道的倉庫裡有裝彈台' };
-export const notesOf = (map) => [...(MAPS[map].notes ?? []).map((t) => t.replaceAll('按 E', '按 F')), '樹、箱子、敵人的位置每一局不一樣', `${BENCHES[map]}，可以用身上的火藥做子彈`];
+export const notesOf = (map) => [...(MAPS[map].notes ?? []).map((t) => pressed(t.replaceAll('按 E', '按 F'))), '樹、箱子、敵人的位置每一局不一樣', `${BENCHES[map]}，可以用身上的火藥做子彈`];
 export class Shop extends ShopUI {
   constructor(root) {
     super(root, BLANK);
@@ -95,11 +96,11 @@ export class Shop extends ShopUI {
   }
   teach() {
     const { topic, say } = this.talk.tip();
-    this.speak(`【${topic}】${say}`, [['再教一個', () => this.teach()], ['聊兩句', () => this.gossip()]]);
+    this.speak(`【${topic}】${K(say)}`, [['再教一個', () => this.teach()], ['聊兩句', () => this.gossip()]]);
   }
   gossip() {
     const { say, me, back } = this.talk.chat();
-    this.speak(say, me.map((text, i) => [`「${text}」`, () => this.speak(back[i])]));
+    this.speak(K(say), me.map((text, i) => [`「${text}」`, () => this.speak(K(back[i]))]));
   }
   update(world, profile) {
     if (this.open && this.mode === 'case') {
@@ -148,7 +149,7 @@ export class Shop extends ShopUI {
       super.say('');
       this.cases.reset();
       this.el.title.textContent = TITLE.case;
-      this.el.help.textContent = 'F、Tab 或 Esc 關閉';
+      this.el.help.textContent = K('F、Tab 或 Esc 關閉');
       this.el.body.replaceChildren(this.cases.el);
       return;
     }
@@ -161,7 +162,7 @@ export class Shop extends ShopUI {
       super.say('');
       this.tests.reset();
       this.el.title.textContent = TITLE.test;
-      this.el.help.textContent = '這裡的東西帶不出去，存檔不會變。死了會在出生點重來。P、F、Tab 或 Esc 關閉，離開：Esc 選單的「離開測試房間」';
+      this.el.help.textContent = K('這裡的東西帶不出去，存檔不會變。死了會在出生點重來。P、F、Tab 或 Esc 關閉，離開：Esc 選單的「離開測試房間」');
       this.el.body.replaceChildren(this.tests.el);
       return;
     }
@@ -173,7 +174,7 @@ export class Shop extends ShopUI {
     super.say('');
   }
   say(text, bad = false) {
-    super.say(reword(text), bad);
+    super.say(pressed(reword(text)), bad);
     const deal = this.mode === 'trade' && this.open && this.words ? this.talk.deal(text, bad) : null;
     if (deal) this.speak(deal);
   }
@@ -191,10 +192,10 @@ export class Shop extends ShopUI {
     const { root, el: E } = this;
     root.dataset.mode = this.mode;
     E.title.textContent = TITLE[this.mode] ?? E.title.textContent;
-    E.help.textContent = reword(E.help.textContent);
+    if (E.help.textContent !== this.helped) E.help.textContent = this.helped = K(reword(E.help.textContent));
     if (this.mode === 'read') return;
     for (const q of E.body.querySelectorAll('.bench-name')) q.style.color = '';
-    for (const q of E.body.querySelectorAll('.bench-aff, .bench-info > div, .t-desc, .aid-text, .ins-box > h4')) if (!q.children.length) q.textContent = reword(q.textContent);
+    for (const q of E.body.querySelectorAll('.bench-aff, .bench-info > div, .t-desc, .aid-text, .ins-box > h4')) if (!q.children.length && q.said !== q.textContent) q.textContent = q.said = pressed(reword(q.textContent));
   }
   renderRead() {
     const E = this.el;
@@ -208,14 +209,14 @@ export class Shop extends ShopUI {
     const wrap = make('div', 'read-wrap');
     wrap.append(bar, this.readTab === 'guide' ? guidePage() : this.mapPage(this.readTab));
     E.body.replaceChildren(wrap);
-    E.help.textContent = 'F、Tab 或 Esc 關閉';
+    E.help.textContent = K('F、Tab 或 Esc 關閉');
   }
   mapPage(id) {
     const box = make('div', 'read-map');
     const d = MAPS[id];
     const side = make('div', 'read-side');
     side.append(make('p', 'read-p', d.desc), make('h4', 'read-h', '撤離點'));
-    for (const e of d.extracts) side.append(make('p', 'read-p', `${e.id} ${e.name}：${reword(e.desc ?? '')}`));
+    for (const e of d.extracts) side.append(make('p', 'read-p', `${e.id} ${e.name}：${pressed(reword(e.desc ?? ''))}`));
     side.append(make('h4', 'read-h', '要注意的'));
     for (const n of notesOf(id)) side.append(make('p', 'read-p', n));
     box.append(chartOf(id), side);
@@ -281,15 +282,15 @@ export function guidePage() {
   const gear = (cat) => Object.entries(GEAR).filter(([id]) => ITEMS[id].cat === cat && !ITEMS[id].zombieOnly).sort((a, b) => a[1].cls - b[1].cls).map(([id, g]) => `${g.cls} 級 ${ITEMS[id].name}`).join('、');
   p(`防彈衣：${gear('armor')}。`);
   p(`頭盔：${gear('helmet')}。`);
-  p(`口徑：${Object.values(CALIBERS).join('、')}。槍只能用自己口徑的子彈，按 T 換子彈種類。靶場的假人可以按 F 換 1～6 級的防彈衣，拿來試。`);
+  p(K`口徑：${Object.values(CALIBERS).join('、')}。槍只能用自己口徑的子彈，按 T 換子彈種類。靶場的假人可以按 F 換 1～6 級的防彈衣，拿來試。`);
   h('流血和治療');
   p(`中彈可能會流血：護甲擋完還有 ${BLEED.min} 點以上的傷害才會，傷害越高越容易。流血的時候每 3 秒掉 1 點生命。`);
-  p(`能止血的：${Object.keys(MEDS).filter((id) => MEDS[id].stopBleed).map((id) => ITEMS[id].name).join('、')}。按 H 自動挑最適合的，4～8 是快捷欄。`);
+  p(K`能止血的：${Object.keys(MEDS).filter((id) => MEDS[id].stopBleed).map((id) => ITEMS[id].name).join('、')}。按 H 自動挑最適合的，4～8 是快捷欄。`);
   p(`身體中彈、護甲擋完還有 ${FRACTURE.min} 點以上的傷害，可能會骨折。腳骨折不能跑，手骨折開槍會不準，要用夾板治。`);
   h('投擲物');
-  p('G 手榴彈、V 閃光彈、X 汽油彈、B 煙霧彈：按住是拔插銷、舉起來準備，放開才往看的地方丟；點一下就是準備好直接丟。還沒丟出去之前按右鍵可以收回來，東西不會少。閃光彈自己看到也會白掉，背對著比較輕。');
+  p(K('G 手榴彈、V 閃光彈、X 汽油彈、B 煙霧彈：按住是拔插銷、舉起來準備，放開才往看的地方丟；點一下就是準備好直接丟。還沒丟出去之前按{aim}可以收回來，東西不會少。閃光彈自己看到也會白掉，背對著比較輕。'));
   h('偷偷摸摸');
-  p('蹲下（C）、趴下（Z）、不動，都比較慢被發現，開槍也比較穩。準星旁邊的弧線指著正在注意你的人。');
+  p(K('蹲下（C）、趴下（Z）、不動，都比較慢被發現，開槍也比較穩。準星旁邊的弧線指著正在注意你的人。'));
   p(`近戰從背後砍沒發現你的敵人，傷害 ×${BACKSTAB.mult}（Boss ×${BACKSTAB.boss}）。`);
   p('消音槍、弩的聲音很小。敵人倒地有聲音，旁邊的同伴會過來看。');
   return box;

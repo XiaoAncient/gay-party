@@ -392,7 +392,7 @@ export function spreadOf(w, p) {
   const deg = (ammo?.pellets ?? def.pellets) > 1 ? (base + aim) * G.pellet : base * G.hip + aim * G.aim;
   const mul = currentSpread({ ...p, bloom: 0, aimError: 0 }, { spread: 1, aimSpread: 1, type: def.type }, true, false);
   const air = p.hop > 0 ? JUMP.spread * (1 - 0.5 * p.aim) : 0;
-  return (deg * mul * (p.prone ? G.proneSpread : 1) + move + air) * (ammo?.spreadMul ?? 1) + p.bloom * G.bloom * (1 - 0.6 * p.aim);
+  return (deg * (G.raritySpread[def.rarity] ?? 1) * mul * (p.prone ? G.proneSpread : 1) + move + air) * (ammo?.spreadMul ?? 1) + p.bloom * G.bloom * (1 - 0.6 * p.aim);
 }
 export function throwAt(p) {
   return p.pitch < -0.02 ? clamp(p.eye / Math.tan(-p.pitch), 1, THROW_RANGE) : THROW_RANGE;
@@ -415,6 +415,7 @@ export function walking(w, p, f) {
   }
 }
 function stepPlayer(w, p, c) {
+  p.bloom0 = p.bloom;
   p.was = { aim: p.aim, kick: p.kick, kickYaw: p.kickYaw, push: p.push };
   if (Number.isFinite(c.kick)) Object.assign(p, { kick: c.kick, kickYaw: c.kickYaw ?? 0 });
   p.show = c.show ?? null;
@@ -756,7 +757,7 @@ function launch(w) {
     let yaw;
     let pitch;
     if (mine) {
-      const sigma = spreadOf(w, e) * 0.5 * RAD;
+      const sigma = spreadOf(w, { ...e, bloom: Math.min(e.bloom, e.bloom0 ?? 0) }) * 0.5 * RAD;
       pitch = e.pitch + e.kick;
       yaw = e.yaw + e.kickYaw + (gauss(w.fx) * sigma) / Math.max(0.2, Math.cos(pitch));
       pitch += gauss(w.fx) * sigma;
@@ -769,8 +770,9 @@ function launch(w) {
       yaw = e.angle + off * GUNPLAY.foeSide * w.tune.enemyAim;
       pitch = Math.atan2(at.z - from.z, flat) + gauss(w.fx) * sigma * w.tune.enemyAim;
     }
+    const reach = Math.max(b.left * GUNPLAY.rangeMul, mine && WEAPONS[b.weapon]?.type === 'sniper' ? GUNPLAY.sniperReach : 0);
     w.flying.push({
-      ...b, ...from, px: from.x, py: from.y, pz: from.z, d: dirOf(yaw, pitch), speed: b.speed * GUNPLAY.speedMul, left: b.left * GUNPLAY.rangeMul, range: b.left * GUNPLAY.rangeMul,
+      ...b, ...from, px: from.x, py: from.y, pz: from.z, d: dirOf(yaw, pitch), speed: b.speed * GUNPLAY.speedMul, left: reach, range: reach,
       gone: 0, by: b.shooter, mine, gun: b.weapon, fresh: true, deadeye: mine ? 1 + (weaponStats(e.gun).hsBonus || 0) * GUNPLAY.deadeye : 1, lag: mine ? e.lag ?? 0 : 0,
     });
     if (w.pve) w.out.push({ type: 'fly', by: b.shooter, gun: b.weapon, ...from, d: w.flying.at(-1).d, speed: w.flying.at(-1).speed, left: w.flying.at(-1).left, tier: b.tier, cal: b.cal, quiet: b.quiet });

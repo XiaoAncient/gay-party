@@ -5,6 +5,7 @@ import { clearBag, clearEnemies, giveAmmoForGuns, giveItem, healTester, hurtTest
 import { FOES } from './fdata.js';
 import { collect, dummyArmor } from './fsim.js';
 import { hasPic } from './ficons.js';
+import { K } from './fkeys.js';
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 export const CATS = [['weapon', '槍'], ['melee', '近戰武器'], ['ammo', '子彈'], ['gear', '防彈衣、頭盔、背包'], ['med', '醫療品'], ['throw', '投擲物'], ['attachment', '配件'], ['repair', '修理工具'], ['valuable', '貴重品'], ['material', '材料'], ['key', '鑰匙']];
 const TABS = [['items', '物品'], ['enemies', '敵人'], ['self', '自己']];
@@ -144,7 +145,7 @@ export class TestView {
       this.row('選項', [['叫出來的站著不動', 'still', {}, w.test.frozen]]),
       this.row('', [['清掉敵人、屍體和地上的東西', 'sweep'], ['箱子重新裝滿', 'restock']]),
       this.row('假人的防彈衣', RANGE_ARMORS.map((_, i) => [i ? `${i} 級` : '沒穿', 'dummy', { cls: i }, i === cls])),
-      make('p', 'test-note', '敵人出現在你面前。假人在東邊那個門出去的靶場，打不死，在那裡按 F 也能換防彈衣。大廳東北角上鎖的小房間要「雷達站機房鑰匙」（物品 → 鑰匙）。'),
+      make('p', 'test-note', K('敵人出現在你面前。假人在東邊那個門出去的靶場，打不死，在那裡按 F 也能換防彈衣。大廳東北角上鎖的小房間要「雷達站機房鑰匙」（物品 → 鑰匙）。')),
     ];
   }
   self(w) {

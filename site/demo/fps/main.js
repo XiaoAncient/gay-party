@@ -43,6 +43,8 @@ import { skipToRound } from '../../src/sim/zombies.js';
 import { MAPS } from '../../src/data/maps.js';
 import { upgradeBonus } from '../../src/data/upgrades.js';
 import { syncProfile } from '../../src/sim/safehouse.js';
+import { K, actionOf, changed, codeOf, same, setBinds } from './fkeys.js';
+import { KeyMenu, relabel } from './fkeyui.js';
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : d);
@@ -60,6 +62,7 @@ try {
   delete old.view;
   const s = { ...old, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
   if (QUALITY[s.quality]) quality = s.quality;
+  setBinds(s.binds);
   if (PLACES.includes(s.place)) place = s.place;
   if (Number.isInteger(s.dummy) && s.dummy >= 0 && s.dummy <= 6) dummy = s.dummy;
   for (const k of ['guideSafe', 'guideRaid']) if (typeof s[k] === 'boolean') guided[k] = s[k];
@@ -163,7 +166,7 @@ const NONE = { jump: false, lamp: false, ping: null, fire: false, crouch: false,
 const once = { ...NONE };
 let knob = null;
 const knobKey = (t) => `${t.kind}${t.x},${t.y}${Boolean(t.open)}`;
-let buttons = 0;
+const held = (id) => keys.has(codeOf(id));
 let mark = null;
 let tried = false;
 let free = false;
@@ -197,7 +200,7 @@ function goHome(note = '') {
   const p = w?.player;
   const from = w && (w.test || w.horde || w.school || p?.result?.extracted || (p && !p.dead && !p.result)) ? 'door' : 'bed';
   enter(createSafe(profile, randomSeed(), { tune, cls: dummy, from }));
-  const s = note || (online?.invite && !invited ? `朋友在等你：走到有綠色牌子的門按 F，選「組隊一起進去」（房號 ${online.invite}）` : greeting(profile, homeNote));
+  const s = note || (online?.invite && !invited ? K`朋友在等你：走到有綠色牌子的門按 F，選「組隊一起進去」（房號 ${online.invite}）` : greeting(profile, homeNote));
   invited = true;
   homeNote = '';
   if (s) hud.say(s, '', 5);
@@ -222,7 +225,7 @@ function goTest() {
   }
   if (!w?.test) testQuick = [...bar()];
   enter(createTest(num('seed', randomSeed()), { tune, cls: dummy, ...testGear() }));
-  hud.say('測試房間：按 P 打開面板。東西帶不出去，存檔不會變', '', 5);
+  hud.say(K('測試房間：按 P 打開面板。東西帶不出去，存檔不會變'), '', 5);
 }
 function testAgain() {
   respawn(w, testGear());
@@ -244,7 +247,7 @@ function goZombies() {
   }
   if (!w?.horde) testQuick = [...bar()];
   enter(createZombies(num('seed', randomSeed()), { tune }));
-  hud.say('殭屍從窗戶爬進來：站在窗邊按住 F 釘木板，打殭屍拿分數', '', 6);
+  hud.say(K('殭屍從窗戶爬進來：站在窗邊按住 F 釘木板，打殭屍拿分數'), '', 6);
 }
 function schoolBack() {
   schoolRetry(w);
@@ -264,7 +267,7 @@ function goOnline(c, { back }) {
     keep(true);
     testQuick = [...bar()];
     enter(c.world);
-    hud.say('一起撐下去：站在窗邊按住 F 釘木板，打殭屍拿分數。連線中遊戲不會暫停', '', 6);
+    hud.say(K('一起撐下去：站在窗邊按住 F 釘木板，打殭屍拿分數。連線中遊戲不會暫停'), '', 6);
     return;
   }
   syncProfile(w, profile);
@@ -421,7 +424,7 @@ resize();
 function save() {
   try {
     const { guide: _, ...steps } = guided;
-    localStorage.setItem(KEY, JSON.stringify({ ...tune, quality, place, dummy, ...steps }));
+    localStorage.setItem(KEY, JSON.stringify({ ...tune, quality, place, dummy, ...steps, binds: changed() }));
   } catch {
   }
 }
@@ -452,6 +455,12 @@ for (const [k, [lo, hi, st, name]] of Object.entries(TUNE_INFO)) {
   row.append(label, input, out);
   $('tune').append(row);
 }
+const words = () => ['manual', 'noaid'].forEach((id) => relabel($(id)));
+words();
+new KeyMenu($('binds'), () => {
+  save();
+  words();
+});
 $('reguide').addEventListener('click', () => {
   guide.reset();
   tune.guide = 1;
@@ -483,7 +492,6 @@ function menu(on, msg = '') {
   if (on) saveInfo();
   keys.clear();
   dropBomb();
-  buttons = 0;
   mark = null;
   acc = 0;
 }
@@ -514,8 +522,8 @@ async function relock() {
 }
 function mouseFor(ui) {
   uiOpen = ui;
+  mouseHeld(0);
   document.body.style.cursor = ui || !playing ? '' : 'none';
-  buttons = 0;
   edge = [0, 0];
   if (ui) return void document.exitPointerLock?.();
   if (AUTO || !playing || document.pointerLockElement === cv) return;
@@ -688,7 +696,7 @@ async function openOnline() {
       tune, place: () => place, storage: safeStorage(), gear: () => (syncProfile(w, profile), JSON.parse(JSON.stringify({ loadout: profile.loadout, upgrades: profile.upgrades }))),
       enter: goOnline, ended: offline, rooms: ROOMS, dropped: () => hud.say('連線斷了，確認房主還在不在…', 'bad', 12),
     });
-    if (online.invite) $('msg').textContent = `朋友邀請你一起玩（房號 ${online.invite}）。按「開始」，走到有綠色牌子的門按 F。`;
+    if (online.invite) $('msg').textContent = K`朋友邀請你一起玩（房號 ${online.invite}）。按「開始」，走到有綠色牌子的門按 F。`;
   } catch (err) {
     console.error('連線的功能載入不了', err);
   }
@@ -862,58 +870,76 @@ document.addEventListener('fullscreenchange', () => {
 });
 addEventListener('keydown', (e) => {
   if (!playing || e.repeat) return;
+  const act = actionOf(e.code);
   if (spect) {
     if (e.code === 'Escape') endWatch();
-    else if (e.code === 'KeyA' || e.code === 'ArrowLeft') online.c?.watch(-1);
-    else if (e.code === 'KeyD' || e.code === 'ArrowRight') online.c?.watch(1);
+    else if (act === 'left' || e.code === 'ArrowLeft') online.c?.watch(-1);
+    else if (act === 'right' || e.code === 'ArrowRight') online.c?.watch(1);
     return;
   }
   if (e.target.matches?.('input') && e.code !== 'Escape') return;
   if (e.code === 'Escape' && inv.open) return inv.closeAll();
   if (panel()) {
-    if (!['Escape', 'Tab', 'KeyF', 'KeyI'].includes(e.code) && !(e.code === 'KeyP' && shop.mode === 'test')) return;
+    if (!shuts(e.code, act)) return;
     e.preventDefault();
-    shop.close();
-    noDeploy();
-    return;
+    return closePanel();
   }
   if (free && e.code === 'Escape') return menu(true, pauseText());
-  if (/^(Key[A-Z]|Digit\d|Space|Tab|Shift|Arrow)/.test(e.code) && !e.ctrlKey) e.preventDefault();
+  if ((act || /^(Key[A-Z]|Digit\d|Space|Tab|Shift|Arrow)/.test(e.code)) && !e.ctrlKey) e.preventDefault();
   if (inv.open && (e.code === 'ControlLeft' || e.code === 'ShiftLeft')) return;
-  keys.add(e.code);
-  const c = e.code;
-  if (c === 'Tab' || c === 'KeyI') return inv.toggle();
-  if (c === 'KeyF') {
+  keys.add(same(e.code));
+  press(act ?? (e.code === 'KeyI' ? 'bag' : null));
+});
+const shuts = (code, act) => code === 'Escape' || act === 'bag' || act === 'use' || (code === 'KeyI' && !act) || (act === 'panel' && shop.mode === 'test');
+function closePanel() {
+  shop.close();
+  noDeploy();
+}
+const SLOT = { slot1: 0, slot2: 1, slot3: 2 };
+function press(act) {
+  if (act === 'bag') return inv.toggle();
+  if (act === 'use') {
     if (inv.open && w.player.looting === null) return inv.closeAll();
     const t = inv.open ? null : facingThing(w, w.player);
     if (t?.kind === 'reloader') return shop.show('reload', t);
-    if (easy(t) && !keys.has('ShiftLeft') && !keys.has('ShiftRight')) knob = { t: 0, at: knobKey(t), open: t.open, kind: t.kind, done: false };
+    if (easy(t) && !held('sprint')) knob = { t: 0, at: knobKey(t), open: t.open, kind: t.kind, done: false };
     else once.use = true;
   }
-  if (c === 'KeyP' && w.test && !w.player.dead) {
+  if (act === 'panel' && w.test && !w.player.dead) {
     inv.closeAll();
     return shop.show('test');
   }
-  if (c === 'Space') once.jump = true;
-  if (c === 'KeyL') once.lamp = true;
-  if (c === 'KeyY' && !inv.open) hands.look();
-  if (c === 'KeyO') (w.school ? lessons : guide).toggle();
-  if (c === 'KeyC') once.crouch = true;
-  if (c === 'KeyZ') once.prone = true;
-  if (c === 'KeyR') once.reload = true;
-  if (c === 'KeyT') once.ammo = true;
-  if (c === 'KeyH') once.heal = true;
-  if (c === 'KeyB' && w.horde) once.place = true;
-  const boom = { KeyG: 'frag', KeyV: w.horde ? 'decoy' : 'flash', KeyX: 'molotov', KeyB: 'smoke' }[c];
+  if (act === 'fire' && !inv.open) once.fire = true;
+  if (act === 'ping' && !inv.open && !w.player.dead) mark = { at: pointAt(w, dirOf(yaw + w.player.kickYaw, pitch + w.player.kick)), t: 0, dx: 0, dy: 0, open: false };
+  if (act === 'jump') once.jump = true;
+  if (act === 'lamp') once.lamp = true;
+  if (act === 'look' && !inv.open) hands.look();
+  if (act === 'guide') (w.school ? lessons : guide).toggle();
+  if (act === 'crouch') once.crouch = true;
+  if (act === 'prone') once.prone = true;
+  if (act === 'reload') once.reload = true;
+  if (act === 'ammo') once.ammo = true;
+  if (act === 'heal') once.heal = true;
+  if (act === 'smoke' && w.horde) once.place = true;
+  const boom = { frag: 'frag', flash: w.horde ? 'decoy' : 'flash', molotov: 'molotov', smoke: 'smoke' }[act];
   if (boom && !inv.open && !(w.horde && boom === 'smoke')) {
     once.throw = boom;
-    bomb = { code: c, kind: boom };
+    bomb = { act, kind: boom };
   }
-  const d = /^Digit([1-8])$/.exec(c);
-  if (d && Number(d[1]) <= 3) once.slot = Number(d[1]) - 1;
-  else if (d && d[1] === '4' && w.horde && w.player.weapons[2]) once.slot = 3;
-  else if (d) quickUse(Number(d[1]) - 4);
-});
+  if (act in SLOT) once.slot = SLOT[act];
+  else if (act === 'quick4' && w.horde && w.player.weapons[2]) once.slot = 3;
+  else if (/^quick/.test(act)) quickUse(Number(act.slice(5)) - 4);
+}
+function release(act) {
+  if (act === bomb?.act) bomb = null;
+  if (act === 'ping' && mark) {
+    if (!uiOpen) once.ping = { k: mark.open ? choiceOf(mark.dx, mark.dy) : 'spot', ...mark.at };
+    mark = null;
+  }
+  if (act !== 'use' || !knob) return;
+  if (knob.t < DOORS.tap && !knob.done) once.use = true;
+  knob = null;
+}
 function quickUse(k) {
   const id = bar()[k];
   const p = w.player;
@@ -923,16 +949,12 @@ function quickUse(k) {
   inv.queue.push({ op: 'use', uid: it.uid });
 }
 addEventListener('keyup', (e) => {
-  keys.delete(e.code);
-  if (e.code === bomb?.code) bomb = null;
-  if (e.code !== 'KeyF' || !knob) return;
-  if (knob.t < DOORS.tap && !knob.done) once.use = true;
-  knob = null;
+  keys.delete(same(e.code));
+  release(actionOf(e.code));
 });
 addEventListener('blur', () => {
   keys.clear();
   dropBomb();
-  buttons = 0;
   edge = [0, 0];
   knob = null;
 });
@@ -960,21 +982,28 @@ document.documentElement.addEventListener('mouseleave', (e) => {
   mouse.reset(1);
   if (free && playing && !uiOpen) edge = edgeOf(e.clientX, e.clientY, innerWidth, innerHeight, true);
 });
+const BITS = [[1, 'Mouse0'], [2, 'Mouse2'], [4, 'Mouse1'], [8, 'Mouse3'], [16, 'Mouse4']];
+function mouseHeld(bits) {
+  for (const [bit, code] of BITS) bits & bit ? keys.add(code) : keys.delete(code);
+}
 addEventListener('mousedown', (e) => {
-  if (!playing || uiOpen) return;
-  buttons = e.buttons;
-  if (free && lockWhy !== '這個網頁不給鎖') relock();
-  if (e.button === 0) once.fire = true;
-  if (e.button === 1) {
-    e.preventDefault();
-    if (!w.player.dead) mark = { at: pointAt(w, dirOf(yaw + w.player.kickYaw, pitch + w.player.kick)), t: 0, dx: 0, dy: 0, open: false };
+  if (!playing) return;
+  if (e.button > 0) e.preventDefault();
+  const act = actionOf(`Mouse${e.button}`);
+  if (uiOpen) {
+    if (e.button === 0 || e.button === 2 || spect) return;
+    if (panel()) shuts('', act) && closePanel();
+    else if (inv.open && (act === 'bag' || act === 'use')) press(act);
+    return;
   }
+  mouseHeld(e.buttons);
+  if (free && lockWhy !== '這個網頁不給鎖') relock();
+  if (!spect) press(act);
 });
 addEventListener('mouseup', (e) => {
-  buttons = uiOpen ? 0 : e.buttons;
-  if (e.button !== 1 || !mark) return;
-  if (!uiOpen) once.ping = { k: mark.open ? choiceOf(mark.dx, mark.dy) : 'spot', ...mark.at };
-  mark = null;
+  if (playing && e.button > 2) e.preventDefault();
+  mouseHeld(uiOpen ? 0 : e.buttons);
+  release(actionOf(`Mouse${e.button}`));
 });
 addEventListener('wheel', (e) => {
   if (!playing || uiOpen || !e.deltaY) return;
@@ -989,22 +1018,23 @@ function dropBomb() {
   bomb = null;
   if (w?.player.windup) once.stow = true;
 }
+const turning = (code) => (keys.has(code) && !actionOf(code) ? 1 : 0);
 function command() {
   const c = emptyCmd();
-  c.fwd = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
-  c.side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-  c.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
-  c.aiming = (buttons & 2) !== 0;
-  c.fire = (buttons & 1) !== 0;
+  c.fwd = (held('fwd') ? 1 : 0) - (held('back') ? 1 : 0);
+  c.side = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
+  c.sprint = held('sprint');
+  c.aiming = held('aim') && !uiOpen;
+  c.fire = held('fire') && !uiOpen;
   c.firePressed = once.fire;
   c.jump = once.jump;
   c.lamp = once.lamp;
   c.ping = once.ping;
   c.crouch = once.crouch;
   c.prone = once.prone;
-  c.lean = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
+  c.lean = (held('leanR') ? 1 : 0) - (held('leanL') ? 1 : 0);
   c.use = once.use;
-  c.useHeld = keys.has('KeyF');
+  c.useHeld = held('use');
   c.ease = Boolean(knob && !knob.done && knob.t >= DOORS.tap);
   c.reload = once.reload;
   c.ammo = once.ammo;
@@ -1199,8 +1229,8 @@ function frame(now) {
     if (playing && !uiOpen && (!p.dead || spect)) {
       const [ex, ey] = free ? edge : [0, 0];
       const zoom = nowFov() / tune.fov;
-      yaw += (ex + (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * MOUSE.turn[0] * zoom * dt;
-      pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch - (ey + (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0)) * MOUSE.turn[1] * zoom * dt));
+      yaw += (ex + turning('ArrowRight') - turning('ArrowLeft')) * MOUSE.turn[0] * zoom * dt;
+      pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch - (ey + turning('ArrowDown') - turning('ArrowUp')) * MOUSE.turn[1] * zoom * dt));
     }
     while (acc >= DT) {
       acc -= DT;
@@ -1254,14 +1284,14 @@ function frame(now) {
   const step1 = on ? dt : 0;
   if (AUTO && !q.has('live')) hands.pose(item);
   const { shown, down } = hands.swap(item, step1);
-  let raise = hands.raise(step1, inHurry(p, (buttons & 1) !== 0 || Boolean(p.windup)));
+  let raise = hands.raise(step1, inHurry(p, held('fire') || Boolean(p.windup)));
   if (hands.cut) sfx.unraise();
   if (raise?.start) sfx.raise(shown, raise);
   if (q.has('raise')) raise = { kind: raiseKind(shown), act: q.get('look') ?? raiseAct(shown), len: 1.5, a: num('raise', 0.5), b: num('check', 0), w: 1 };
   const same = shown?.it === item?.it;
   const cure = medic.step(p.dead || p.downed ? null : p.using, step1);
   if (AUTO && q.has('med')) Object.assign(cure, { stow: 1, heal: { id: q.get('med'), b: num('b', 0.5), k: num('k', 1) } });
-  const fell = fallen.step(p, on ? (Math.hypot(p.x - p.px, p.y - p.py) / DT) * dt : 0, step1, (buttons & 3) !== 0 || p.reloadT > 0 || p.fireCd > 0, Boolean(w.horde));
+  const fell = fallen.step(p, on ? (Math.hypot(p.x - p.px, p.y - p.py) / DT) * dt : 0, step1, (held('fire') || held('aim')) || p.reloadT > 0 || p.fireCd > 0, Boolean(w.horde));
   showing = raise && !cure.heal && !fell.stow ? { act: hands.draw?.from === 0 ? 'look' : 'draw', t: raise.b * raise.len, len: Math.max(0.1, raise.len), quick: Boolean(hands.draw?.hurry), empty: shown?.kind === 'gun' && !(shown.it.mag > 0) } : null;
   const fix = { reload: q.has('reload') ? num('reload', 0.5) : undefined, empty: q.has('empty'), press: q.has('press'), cycle: q.has('cycle') ? num('cycle', 0.5) : undefined };
   const act = hands.of(p, same ? item : null, step1, on ? Math.max(0, DT - acc) : 0, fix);
@@ -1295,7 +1325,7 @@ function frame(now) {
   if (guide.context) lessons.off();
   else lessons.update(w, playing && !uiOpen && !p.dead && !p.result && !ended);
   tips.update(playing ? dt : 0, { w, p, yaw, fov, top: watch.top, red: watch.red.size }, guided.guide && !guide.hiddenByUser && !w.safehouse && !w.test && !w.school && !w.horde && playing && !ended && !uiOpen && !p.dead && !p.downed && !spect && !AUTO);
-  spot.update(playing ? dt : 0, { w, guide: w.school ? lessons : guide, view: eye, busy: (buttons & 3) !== 0 || spect || Boolean(tips.now), on: tune.spot > 0 });
+  spot.update(playing ? dt : 0, { w, guide: w.school ? lessons : guide, view: eye, busy: (held('fire') || held('aim')) || spect || Boolean(tips.now), on: tune.spot > 0 });
   $('shop').classList.toggle('want-aid', guided.guide && guide.wantAid);
   inv.update(w);
   if (shop.open) shop.update(w, profile);

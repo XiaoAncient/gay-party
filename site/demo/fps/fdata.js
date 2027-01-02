@@ -207,8 +207,9 @@ export const FX = {
   grabidle: [2, 0.95], grabalert: [2, 1.6], grabdeath: [1, 1.4], crawlidle: [2, 1.2], crawlalert: [2, 1.4], crawldeath: [1, 0.95],
   bloatidle: [2, 0.46], bloatalert: [2, 0.73], bloatdeath: [1, 0.66], spitidle: [2, 0.49], spitalert: [2, 0.93], spitdeath: [1, 0.62],
   screamidle: [2, 0.51], screamalert: [2, 0.55], screamdeath: [1, 0.85],
-  pin: [3, 0.3], light: [1, 0.3],
-  horn: [1, 0.38], heli: [1, 1], boat: [1, 1],
+  tankidle: [2, 1.3], tankalert: [2, 1.4], tankdeath: [1, 1.6],
+  pin: [3, 0.25], light: [1, 0.3], toss: [3, 0.38], bounce: [3, 0.4],
+  horn: [1, 0.38], shiphorn: [1, 0.55], heli: [1, 1], boat: [1, 1],
 };
 export const BLADES = {
   melee_machete: 'big', melee_kukri: 'big', melee_bowie: 'big', melee_axe: 'axe', melee_wrench: 'wrench', melee_ritual: 'ritual',
@@ -220,7 +221,7 @@ const call = (g) => ({ idle: `${g}idle`, alert: `${g}alert`, death: `${g}death` 
 const MOAN = { idle: 'moan', alert: 'zfound', death: 'zdead' };
 export const CALLS = {
   zombie: MOAN, armored: { ...MOAN, lp: 900 }, dog: { bark: 'bark', alert: 'growl', death: 'whine' },
-  bear: call('bear'), mistman: call('mist'), runner: call('runner'), jumper: call('jump'), grabber: call('grab'), crawler: call('crawl'), bloater: call('bloat'), spitter: call('spit'), screamer: call('scream'),
+  bear: call('bear'), mistman: call('mist'), runner: call('runner'), jumper: call('jump'), grabber: call('grab'), crawler: call('crawl'), bloater: call('bloat'), spitter: call('spit'), screamer: call('scream'), tank: call('tank'),
 };
 export const RIPPLE = {
   max: 24, fuzz: 0.1, step: 0.7, life: 1.2, height: 0.9, edge: 34,
@@ -284,6 +285,8 @@ export const GUNPLAY = {
   hip: 0.55, aim: 0.2, pellet: 0.6, bloom: 0.25, move: 0.6,
   speedMul: 4,
   rangeMul: 1.8,
+  sniperReach: 130,
+  raritySpread: { common: 1, uncommon: 0.93, rare: 0.86, epic: 0.79, legendary: 0.72 },
   rarityKick: { common: 1, uncommon: 0.92, rare: 0.84, epic: 0.76, legendary: 0.68 },
   proneSpread: 0.67,
   deadeye: 5,

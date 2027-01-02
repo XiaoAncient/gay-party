@@ -4,6 +4,7 @@ import { quickHealChoice } from '../../src/sim/medical.js';
 import { AWARE, TIP } from './fdata.js';
 import { inSight } from './fripple.js';
 import { gunOf } from './fsim.js';
+import { capped } from './fkeys.js';
 const has = (p, ok) => p.inv.some((it) => it.n > 0 && ok(it));
 function facing(w, yaw, fov) {
   const p = w.player;
@@ -22,7 +23,7 @@ export const TIPS = [
   { id: 'heed', when: ({ top, p }) => top >= AWARE.look && ['有人起疑了', p.crouching || p.prone ? '別開槍、慢慢離開他看的方向' : '按 [C] 蹲下，躲到樹或牆後面，先別開槍'] },
   { id: 'enemy', when: ({ w, p, yaw, fov }) => {
     if (!facing(w, yaw, fov)) return null;
-    if (gunOf(p)) return ['前面有敵人', '[右鍵] 瞄準、[左鍵] 開槍，打頭最痛。不想打就繞開'];
+    if (gunOf(p)) return ['前面有敵人', '[{aim}] 瞄準、[{fire}] 開槍，打頭最痛。不想打就繞開'];
     const slot = p.weapons.findIndex(Boolean);
     if (slot >= 0) return ['前面有敵人', `按 [${slot + 1}] 把槍拿出來`];
     return ['前面有敵人', has(p, (it) => WEAPONS[it.id]) ? '槍還在背包裡：先躲好，按 [Tab]，對槍按 [右鍵] 裝上' : '身上沒有槍：按 [C] 蹲著繞開，或從背後用刀'];
@@ -75,7 +76,7 @@ export class Tips {
     const { lit } = TIPS[next.i];
     if (lit) document.getElementById(lit).classList.add('lit');
     const line = make('div', 'say');
-    line.append(...partsOf(next.say[1]).map(([k, q]) => (k ? make('kbd', '', q) : q)));
+    line.append(...partsOf(capped(next.say[1])).map(([k, q]) => (k ? make('kbd', '', q) : q)));
     this.root.replaceChildren(make('b', '', next.say[0]), line);
     this.root.hidden = false;
   }
