@@ -169,7 +169,7 @@ export function cleanSelf(v, w) {
 }
 const KINDS_FLY = ['frag', 'smoke', 'flash', 'molotov', 'decoy', 'shell', 'ray'];
 export function packFlyer(g) {
-  return [g.id, index(KINDS_FLY, g.kind), r(g.x), r(g.y), r(g.ox ?? g.x), r(g.oy ?? g.y), r(Math.atan2(g.dy, g.dx)), g.landed ? -1 : r(g.left ?? 0), r(g.t ?? 0), g.owner ?? -1, (g.shell ? 1 : 0) + (g.energy ? 2 : 0)];
+  return [g.id, index(KINDS_FLY, g.kind), r(g.x), r(g.y), r(g.ox ?? g.x), r(g.oy ?? g.y), r(Math.atan2(g.dy, g.dx)), g.landed ? -1 : r(g.left ?? 0), r(g.t ?? 0), g.owner ?? -1, (g.shell ? 1 : 0) + (g.energy ? 2 : 0), ...(g.hz ? g.hz.map((h) => r(h)) : [])];
 }
 export function cleanFlyer(v, w) {
   if (!Array.isArray(v) || !Number.isInteger(v[0]) || !KINDS_FLY[v[1]] || ![2, 3, 4, 5].every((i) => Number.isFinite(v[i]))) return null;
@@ -178,7 +178,7 @@ export function cleanFlyer(v, w) {
   const left = num(v[7], -1, 200, -1);
   return {
     id: v[0], kind: KINDS_FLY[v[1]], x, y, px: x, py: y, ox, oy, dx: Math.cos(a), dy: Math.sin(a), landed: left < 0, left: Math.max(0, left), t: num(v[8], 0, 60),
-    owner: Number.isInteger(v[9]) ? v[9] : -1, shell: (v[10] & 1) !== 0, energy: (v[10] & 2) !== 0,
+    owner: Number.isInteger(v[9]) ? v[9] : -1, shell: (v[10] & 1) !== 0, energy: (v[10] & 2) !== 0, hz: [11, 12, 13].every((i) => Number.isFinite(v[i])) ? [num(v[11], 0, 40), num(v[12], 0, 40), num(v[13], 0, 5)] : null,
   };
 }
 export const packLaser = (l) => [l.id, r(l.x0), r(l.y0), r(l.x1), r(l.y1), l.on];

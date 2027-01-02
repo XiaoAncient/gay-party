@@ -1,5 +1,5 @@
 
-import { throwableOf } from '../../src/sim/throwables.js';
+import { THROW_RANGE, THROW_SPEED, throwLanding, throwableOf } from '../../src/sim/throwables.js';
 import { HURL, DT } from './fdata.js';
 const busy = (p) => p.dead || p.result || p.downed || p.vault || p.pinned || p.hooked || p.reviving;
 export function windUp(w, p, c) {
@@ -31,4 +31,17 @@ export function windUp(w, p, c) {
   const now = !gone && q.out >= HURL.leave;
   if (q.out >= HURL.end) p.windup = null;
   return { ...c, throw: now ? q.kind : null, fire: false, firePressed: false, aiming: false, reload: false, ammo: false, heal: false, use: false, useHeld: false, ease: false, slot: gone ? c.slot : -1 };
+}
+export const hurlSpeed = (d) => Math.max(THROW_SPEED, d / HURL.air);
+export function landing(w, x, y, dx, dy, d) {
+  let at = { x, y };
+  const n = Math.ceil(d / THROW_RANGE);
+  const go = d / n;
+  for (let i = 0; i < n; i++) {
+    const to = throwLanding(w, at.x, at.y, at.x + dx * go, at.y + dy * go);
+    const gone = Math.hypot(to.x - at.x, to.y - at.y);
+    at = to;
+    if (gone < go - 1e-3) break;
+  }
+  return at;
 }

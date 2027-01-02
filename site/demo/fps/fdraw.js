@@ -29,7 +29,7 @@ import { extractDefs, extractStatus } from '../../src/sim/raid.js';
 import { B } from '../../src/sim/tiles.js';
 import { smokeRadius } from '../../src/sim/throwables.js';
 import { WEAPONS } from '../../src/data/items.js';
-import { CLIMB, DRAW, FLASH, GORE, GUNPLAY, HOME, HURL, MOVES, NIGHT, QUALITY, SCHOOL, TEST, TOWER } from './fdata.js';
+import { CLIMB, DRAW, FLASH, GORE, GUNPLAY, HOME, HURL, MOVES, NIGHT, QUALITY, SCHOOL, SHELL, TEST, TOWER } from './fdata.js';
 import { dummyGeo } from './fhome.js';
 import { isBoards, zombGeo, zombThings } from './fasylum.js';
 import { isOffice, officeEvent, officeFx, officeGeo } from './fotfx.js';
@@ -1170,6 +1170,7 @@ export class View {
     this.drawStains(v, eye);
     this.areas(v, eye, B);
     this.flow(v);
+    const lit = this.shells(v, eye, B);
     for (const q of this.bits) {
       q.t -= v.dt;
       q.vz -= q.g * v.dt;
@@ -1203,6 +1204,7 @@ export class View {
       if (off) this.quad([q.x + off[0], q.z + off[1], q.y + off[2]], mul(B.r, s), mul(B.u, s), q.kind, q.col, q.kind === 2 ? q.a * Math.min(1, u * 1.4) : 1);
     }
     this.bits = this.bits.filter((q) => q.t > 0);
+    for (const q of lit) this.quad(...q);
     for (const f of this.flashes ?? []) {
       f.t -= v.dt;
       if (f.tower) {
@@ -1238,20 +1240,21 @@ export class View {
     for (const o of visitors(w, this.time)) if (o.zone === this.zone && Math.hypot(o.x - eye[0], o.y - eye[2]) < v.far + 20) out.push({ list: o.list, sky: 1 });
     for (const id of this.landed?.keys() ?? []) if (!w.throwables.some((g) => g.id === id)) this.landed.delete(id);
     for (const g of w.throwables) {
-      if (g.energy || !near(g.x, g.y) || (!g.landed && g.t < 0.08)) continue;
+      if (g.energy || !near(g.x, g.y) || (!g.landed && (g.shell ? Math.hypot(g.x - g.ox, g.y - g.oy) < SHELL.out : g.t < 0.08))) continue;
       const x = (g.px ?? g.x) + (g.x - (g.px ?? g.x)) * v.alpha;
       const y = (g.py ?? g.y) + (g.y - (g.py ?? g.y)) * v.alpha;
       const h = this.flight(g)[0] + (w.wells ? liftAt(w, x, y) : 0);
       const kind = g.shell ? 'grenade' : g.kind;
       const a = Math.atan2(g.dy, g.dx);
       const roll = g.landed ? (1 - Math.min(1, this.flight(g)[1] / HURL.hop.at(-1)[0])) ** 2 * 7 : g.t * 9;
-      let M = joint(facing(x, h, y, a), 0, 0, 0, g.shell ? 0 : roll, 0, g.landed && !g.shell && kind !== 'decoy' ? 1.45 : 0);
+      const [sx, sy] = g.shell ? sideOf(g, x, y) : [0, 0];
+      let M = joint(facing(x + sx, h, y + sy, a), 0, 0, 0, g.shell ? 0 : roll, 0, g.landed && !g.shell && kind !== 'decoy' ? 1.45 : 0);
       if (g.landed && kind === 'decoy') {
         const s = w.time * 9.8;
         Object.assign(M, joint(facing(x, 0.085 + Math.abs(Math.sin(s)) * 0.025, y, a + Math.PI + Math.sin(s * 0.5) * 0.5), 0, 0, 0, 0, 0, Math.sin(s) * 0.22));
       }
-      if (!g.shell) {
-        const k = HURL.fly[g.landed ? 1 : 0];
+      {
+        const k = g.shell ? SHELL.big : HURL.fly[g.landed ? 1 : 0];
         M = { o: M.o, r: M.r.map((q) => q * k), u: M.u.map((q) => q * k), f: M.f.map((q) => q * k) };
       }
       if (!this.parts[`throw.${kind}`]) this.wear(`throw.${kind}`, false);
@@ -1331,6 +1334,49 @@ export class View {
         this.quad(at(0), B.r.map((q) => q * r), B.u.map((q) => q * r), 8, col.map((q) => q * 0.7));
       }
     }
+  }
+  shells(v, eye, B) {
+    const { w } = this;
+    this.puffed ??= new Map();
+    for (const id of this.puffed.keys()) if (!w.throwables.some((g) => g.id === id)) this.puffed.delete(id);
+    const [every, size, grow, life, thick] = SHELL.puff;
+    const q = () => Math.random() - 0.5;
+    const lit = [];
+    for (const g of w.throwables) {
+      if (!g.shell || g.energy || this.place(g.x, g.y) !== STAY || Math.hypot(g.x - eye[0], g.y - eye[2]) > Math.min(v.far, 80)) continue;
+      const x = (g.px ?? g.x) + (g.x - (g.px ?? g.x)) * v.alpha;
+      const y = (g.py ?? g.y) + (g.y - (g.py ?? g.y)) * v.alpha;
+      const up = w.wells ? liftAt(w, x, y) : 0;
+      const gone = Math.hypot(x - g.ox, y - g.oy);
+      const at = (d) => {
+        const o = { ...g, x: g.ox + g.dx * d, y: g.oy + g.dy * d, left: (g.left ?? 0) + Math.hypot(g.x - g.ox, g.y - g.oy) - d, landed: false };
+        const [sx, sy] = sideOf(o, o.x, o.y);
+        return [o.x + sx, heightOf(o)[0] + up, o.y + sy];
+      };
+      let d = this.puffed.get(g.id) ?? SHELL.out;
+      for (; d < gone && v.dt > 0; d += every) {
+        const c = at(d);
+        const k = Math.min(1, Math.hypot(c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]) / SHELL.clear);
+        this.bits.push({ kind: 2, a: thick * k ** 1.3, x: c[0] + q() * 0.04, y: c[2] + q() * 0.04, z: c[1] + q() * 0.04, vx: q() * 0.25, vy: q() * 0.25, vz: 0.12 + q() * 0.1, s: size * (0.25 + 0.75 * k) * (0.8 + Math.random() * 0.5), t: life * (0.8 + Math.random() * 0.4), life, col: [0.52, 0.51, 0.48], g: 0, grow });
+      }
+      this.puffed.set(g.id, d);
+      const long = Math.min(SHELL.tail, gone - SHELL.out);
+      if (g.landed || long < 0.05) continue;
+      const n = 6;
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [at(gone - (long * i) / n), at(gone - (long * (i + 1)) / n)];
+        const c = a.map((k, j) => (k + b[j]) / 2);
+        const D = b.map((k, j) => k - a[j]);
+        const e = c.map((k, j) => k - eye[j]);
+        const s = [D[1] * e[2] - D[2] * e[1], D[2] * e[0] - D[0] * e[2], D[0] * e[1] - D[1] * e[0]];
+        const l = Math.hypot(...s) || 1;
+        const k = (1 - (i + 0.5) / n) ** 1.5;
+        lit.push([c, D.map((z) => z * 0.52), s.map((z) => (z / l) * (0.03 + Math.hypot(...e) * 0.0022) * (0.35 + 0.65 * k)), 0, [1.5 * k, 0.85 * k, 0.32 * k]]);
+      }
+      const r = 0.1 + Math.hypot(x - eye[0], y - eye[2]) * 0.006;
+      lit.push([at(gone), B.r.map((k) => k * r), B.u.map((k) => k * r), 8, [1.5, 0.95, 0.42]]);
+    }
+    return lit;
   }
   areas(v, eye, B) {
     const { w } = this;
@@ -1522,12 +1568,17 @@ function chunkDist(cx, cy, x, y) {
   const dy = Math.max(cy * CHUNK - y, 0, y - (cy + 1) * CHUNK);
   return Math.hypot(dx, dy);
 }
+function sideOf(g, x, y) {
+  const gone = Math.hypot(x - (g.ox ?? x), y - (g.oy ?? y));
+  const k = g.hz ? SHELL.side * (1 - Math.min(1, gone / Math.max(0.5, gone + (g.left ?? 0)))) : 0;
+  return [-g.dy * k, g.dx * k];
+}
 function heightOf(g) {
-  if (g.landed) return [g.shell ? 0.5 : 0.04];
+  if (g.landed) return [g.shell ? g.hz?.[1] ?? 0.5 : 0.04];
   const gone = Math.hypot(g.x - (g.ox ?? g.x), g.y - (g.oy ?? g.y));
   const all = Math.max(0.5, gone + (g.left ?? 0));
   const u = Math.min(1, gone / all);
-  if (g.shell) return [1.45 - 0.9 * u * u];
+  if (g.shell) return [g.hz ? g.hz[0] * (1 - u) + g.hz[1] * u + g.hz[2] * 4 * u * (1 - u) : 1.45 - 0.9 * u * u];
   return [1.5 * (1 - u) + 0.04 + Math.min(2.4, all * 0.22) * 4 * u * (1 - u)];
 }
 function bag(g) {

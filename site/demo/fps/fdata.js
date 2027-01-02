@@ -155,7 +155,8 @@ export const FREE_KIT = {
 };
 export const MATE = { blade: [0.56, 0.05], med: [0.52, -0.1], arm: 1.75, idle: [0.13, 0.4, 0.27], rest: [0.3, 0.76, 0.16], mouth: [0.27, 0.02], fore: 0.26, swap: { put: 0.34, grab: 0.24, left: 0.45, hurry: 1.7, drop: 0.3 }, elbow: 9 };
 export const MED = { slow: [0.16, 0.2, 0.16], fast: [0.07, 0.07, 0.14], drop: 0.36, turns: 5 };
-export const HURL = { ready: 0.46, leave: 0.11, end: 0.34, cue: { pin: 0.19, light: 0.01 }, hand: [0.09, 0.11, 0.14], fly: [1.9, 1.5], trail: 3.2, hop: [[0.3, 0.2], [0.48, 0.06]], foe: [0.3, 0.3] };
+export const HURL = { ready: 0.46, leave: 0.11, end: 0.34, cue: { pin: 0.19, light: 0.01 }, hand: [0.09, 0.11, 0.14], fly: [1.9, 1.5], trail: 3.2, hop: [[0.3, 0.2], [0.48, 0.06]], foe: [0.3, 0.3], far: 25, air: 1.2 };
+export const SHELL = { big: 2.1, out: 0.9, side: 0.16, low: 0.16, lob: 0.04, arc: [0.1, 4], top: 2.6, puff: [0.2, 0.06, 1.9, 1.5, 0.3], clear: 11, tail: 2.2 };
 export const DOWN = { stow: 0.14, hands: 0.5, up: 0.28, kneel: 0.34, dip: 0.55, jolt: 2.6, roll: 0.13, stride: 0.95, look: [0.7, 1.15, 2.1, 2.6], press: [0.62, 0.74], pair: 2, shot: 0.7 };
 export const NIGHT = {
   range: VISION.range, cone: VISION.coneDeg, aimRange: VISION.aimRange, aimCone: VISION.aimConeDeg,
@@ -209,6 +210,7 @@ export const FX = {
   screamidle: [2, 0.51], screamalert: [2, 0.55], screamdeath: [1, 0.85],
   tankidle: [2, 1.3], tankalert: [2, 1.4], tankdeath: [1, 1.6],
   pin: [3, 0.25], light: [1, 0.3], toss: [3, 0.38], bounce: [3, 0.4],
+  brass: [3, 0.29], hull: [3, 0.32], crackby: [3, 0.34], flyby: [3, 0.37],
   horn: [1, 0.38], shiphorn: [1, 0.55], heli: [1, 1], boat: [1, 1],
 };
 export const BLADES = {
@@ -423,7 +425,7 @@ export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
 export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
 export const ownKeys = (s) => s.replace(/按 Z/g, '按 V');
 export const NET = {
-  ver: 18,
+  ver: 19,
   port: 8789,
   back: 12,
   delay: 4,
