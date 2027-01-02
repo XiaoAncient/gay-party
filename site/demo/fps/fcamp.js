@@ -53,8 +53,9 @@ export function resume(profile) {
 }
 export function greeting(profile, note = '') {
   if (profile.gift > 0 && profile.stash.some((it) => it.id === CASE.id)) return `見面禮：倉庫裡有一箱「${ITEMS[CASE.id].name}」，鑰匙免費，找商人按「開箱」${aidReady(profile) ? '。免費補給也可以領' : ''}`;
-  if (aidReady(profile)) return `商人那邊可以領免費補給：${AID_TEXT}`;
-  if (profile.insReturn?.length) return '保險送回來的東西在商人那裡，記得去領';
+  const ins = [profile.insReturn?.length ? `保險送回來 ${profile.insReturn.length} 件，在商人那裡領：${names(profile.insReturn)}` : '', note].filter(Boolean).join('。');
+  if (profile.insReturn?.length) return `${ins}${aidReady(profile) ? '。免費補給也可以領' : ''}`;
+  if (aidReady(profile)) return `${note ? `${note}。` : ''}商人那邊可以領免費補給：${AID_TEXT}`;
   return note;
 }
 export function seedOf(profile) {
@@ -98,7 +99,7 @@ export function settle(profile, w, tokens = 'all') {
   } else {
     profile.loadout = emptyLoadout(dumpItems(p.secure ?? []));
     profile.stats.deaths++;
-    if (tokens !== null) settleInsurance(profile, tokens);
+    if (tokens !== null) note = settleLate(profile, tokens);
   }
   clearIns(profile);
   aidAfterRaid(profile, { extracted: out, died: p.dead === true && !out, seconds: w.time - (w.since ?? 0) });
@@ -111,5 +112,20 @@ export function undepart(profile) {
   profile.stats.raids = Math.max(0, profile.stats.raids - 1);
   profile.insured = [];
 }
-export const settleLate = (profile, tokens) => settleInsurance(profile, tokens);
+export function settleLate(profile, tokens) {
+  const lost = tokens === 'all' ? [] : (profile.insured ?? []).filter((d) => !Array.isArray(tokens) || !tokens.includes(d.ins));
+  settleInsurance(profile, tokens);
+  return lost.length ? `保險沒送回來的：${names(lost)}（被隊友拿走了，或是沒來得及收）` : '';
+}
+const names = (list) => list.map((d) => ITEMS[d.id]?.name ?? d.id).join('、');
+export function claimText(was, left, inv, had) {
+  const bag = inv.filter((it) => !had.has(it.uid));
+  const rest = was.map((d) => d.id);
+  for (const d of [...bag, ...left]) {
+    const i = rest.indexOf(d.id);
+    if (i >= 0) rest.splice(i, 1);
+  }
+  const part = (title, list) => (list.length ? `${title}：${names(list)}` : '');
+  return ['領回來了', part('放進背包', bag), part('放進倉庫（背包滿了）', rest.map((id) => ({ id }))), part('都放不下，下次再領', left)].filter(Boolean).join('。');
+}
 export const insuredOn = (p) => carried(p).map((it) => it.ins).filter(Boolean);

@@ -5,11 +5,12 @@ import { GAME_VERSION, SIM_HZ } from '../../src/config.js';
 import { raidEndAt, updateRaid } from '../../src/sim/raid.js';
 import { playerHearMul } from '../../src/sim/noise.js';
 import { zoneOf } from '../../src/sim/zones.js';
+import { carried } from '../../src/sim/insurance.js';
 import { MAPS, ZOMBIE_MAP } from '../../src/data/maps.js';
 import { DT, NET, PLACES, TUNE } from './fdata.js';
 import { hideCases } from './fcase.js';
 import { dressHorde, dressPlayer, dressUp, emptyCmd, remember, stepAll } from './fsim.js';
-import { cleanCmd, holdCmd, isLocal, mergeCmd, packBody, packEvent, packFoe, packSelf } from './fproto.js';
+import { cleanCmd, holdCmd, isLocal, mergeCmd, packBody, packEvent, packFlyer, packFoe, packLaser, packSelf } from './fproto.js';
 const FAR = { explode: 110, flash: 70, hit: EVENT_RANGE, kill: EVENT_RANGE };
 const ALL = new Set([...GLOBAL_EVENTS, 'generatorStart', 'ping']);
 export function wants(ev, p, at, w = null) {
@@ -153,13 +154,57 @@ export class FpsHost extends GameHost {
     }
     this.newRaid(nextSeed(this.seed));
   }
+  claimInsurance(sess) {
+    const p = this.world.byId.get(sess.id) ?? sess.player;
+    const want = new Set(p?.result?.extracted ? [] : sess.insTokens);
+    const back = super.claimInsurance(sess);
+    if (p && !p.dead && want.size) {
+      for (const it of carried(p)) if (it.ins && want.has(it.ins)) back.push(it.ins);
+      sess.insTokens.clear();
+    }
+    for (const t of back) want.delete(t);
+    if (!want.size) return back;
+    for (const c of this.world.containers) {
+      if (c.kind === 'corpse' && c.entityId !== sess.id && this.world.byId.get(c.entityId)?.kind === 'player') continue;
+      for (let i = (c.items?.length ?? 0) - 1; i >= 0; i--) {
+        const t = c.items[i]?.ins;
+        if (!t || !want.delete(t)) continue;
+        back.push(t);
+        c.items.splice(i, 1);
+        if (i < c.revealed) c.revealed--;
+      }
+    }
+    return back;
+  }
+  now() {
+    return performance.now();
+  }
+  gotSnap(sess, a) {
+    const was = sess.got;
+    super.gotSnap(sess, a);
+    const at = sess.got > was ? sess.sentAt?.[sess.got % NET.pings] : undefined;
+    if (at === undefined) return;
+    const ms = Math.min(999, Math.max(0, this.now() - at));
+    sess.ping = sess.ping === undefined ? ms : sess.ping + (ms - sess.ping) * 0.15;
+  }
   shownTo() {
     return true;
   }
   snapshot(sess, events, mapChanges) {
     const s = super.snapshot(sess, [], mapChanges);
     const { world } = this;
+    (sess.sentAt ??= [])[s.sn % NET.pings] = this.now();
+    if (s.sn % NET.pingEvery === 1) s.pg = [...this.sessions].filter((q) => q.stage === 'play' && q.ping !== undefined).map((q) => [q.id, Math.round(q.ping)]);
     delete s.b;
+    const mine = world.byId.get(sess.id) ?? sess.player;
+    const at = this.watched(sess, mine) ?? mine;
+    const near = (x, y) => Math.hypot(x - at.x, y - at.y) <= NET.fly;
+    s.th = [];
+    s.lz = [];
+    const ft = world.throwables.filter((g) => g.owner === sess.id || near(g.x, g.y)).slice(-64).map(packFlyer);
+    const fl = (world.lasers ?? []).filter((l) => near(l.x0, l.y0) || near(l.x1, l.y1)).slice(0, 16).map(packLaser);
+    if (ft.length) s.ft = ft;
+    if (fl.length) s.fl = fl;
     delete s.ev;
     const full = [];
     const fz = [];

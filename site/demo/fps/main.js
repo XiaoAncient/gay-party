@@ -13,7 +13,7 @@ import { View, zoomFov } from './fdraw.js';
 import { loadAll } from './fassets.js';
 import { Sfx } from './faudio.js';
 import { Ambience } from './fambience.js';
-import { MouseFilter, edgeOf, lockMouse } from './fmouse.js';
+import { MouseFilter, edgeOf, lockMouse, rawMouse, splitMoves } from './fmouse.js';
 import { Watch } from './fwatch.js';
 import { ZombieHud, ZombieShow } from './fzhud.js';
 import { quakeOf } from './fbossfx.js';
@@ -279,7 +279,7 @@ function goOnline(c, { back }) {
 function offline(c, { reason, insBack, res }) {
   if (pending) {
     pending = false;
-    settleLate(profile, insBack);
+    homeNote = settleLate(profile, reason === 'lost' ? 'all' : insBack);
     keep(true);
   }
   if (c.world.horde) {
@@ -313,10 +313,11 @@ async function quitOnline() {
   const c = online?.c;
   if (!c) return;
   if (pending) {
-    const back = await c.claim();
+    const late = new Promise((ok) => setTimeout(ok, 2300, 'all'));
+    const back = c.mirror?.ready && c.ws?.readyState !== 1 && !c.insBack ? 'all' : await Promise.race([c.claim(), late]);
     if (pending) {
       pending = false;
-      settleLate(profile, back);
+      homeNote = settleLate(profile, back);
     }
   }
   if (online.c === c) online.leave();
@@ -555,7 +556,7 @@ $('again').addEventListener('click', () => {
   if (!twice('again', '身上的東西會全部不見，再按一次放棄')) return;
   const p = w.player;
   if (!p.result) p.result = { killer: '', weapon: '', title: '你放棄了這一局', reason: '身上的東西都沒了。' };
-  over();
+  over(w.net && online?.c ? null : undefined);
   finish(0);
   quitOnline();
 });
@@ -831,13 +832,29 @@ function leave(go) {
     last = performance.now();
   }, 60);
 }
+let rawOn = false;
+let rawTry = false;
+let rawBad = false;
+async function goRaw() {
+  rawOn = rawTry = true;
+  rawOn = await rawMouse(cv);
+  rawTry = false;
+  if (!rawOn) rawBad = true;
+  if (document.pointerLockElement !== cv && playing && !uiOpen) {
+    free = true;
+    relock();
+  }
+}
 document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement !== cv) rawOn = false;
   if (document.pointerLockElement === cv) {
     free = false;
     edge = [0, 0];
     mouse.reset(1);
     if (!playing) menu(false);
-  } else if (spect && playing) endWatch();
+    if (tune.raw && !rawOn && !rawBad) goRaw();
+  } else if (rawTry) rawBad = true;
+  else if (spect && playing) endWatch();
   else if (!AUTO && playing && !uiOpen && !ended) menu(true, pauseText());
 });
 document.addEventListener('fullscreenchange', () => {
@@ -920,12 +937,17 @@ addEventListener('blur', () => {
   knob = null;
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('mousemove', (e) => {
-  if (!playing || uiOpen || (!free && document.pointerLockElement !== cv) || (w.player.dead && !spect)) return;
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch' || !playing || uiOpen || (!free && document.pointerLockElement !== cv) || (w.player.dead && !spect)) return;
   edge = free ? edgeOf(e.clientX, e.clientY, innerWidth, innerHeight) : [0, 0];
   const zoom = Math.tan((nowFov() * Math.PI) / 360) / Math.tan((tune.fov * Math.PI) / 360);
   const k = 0.0022 * tune.sens * zoom;
-  const [mx, my] = mouse.take(e.movementX, e.movementY, e.timeStamp, innerWidth, innerHeight);
+  let [mx, my] = [0, 0];
+  for (const q of splitMoves(e)) {
+    const [x, y] = mouse.take(q.movementX, q.movementY, q.timeStamp, innerWidth, innerHeight);
+    mx += x;
+    my += y;
+  }
   if (mark) {
     mark.dx += mx;
     mark.dy += my;
@@ -1132,7 +1154,7 @@ function stats(real) {
   if (fpsT <= 0.5) return;
   const fps = frames / fpsT;
   slow = fps < 30 && quality !== 'low' ? slow + fpsT : 0;
-  $('fps').textContent = `${slow > 4 ? '畫面有點慢：按 Esc 可以把畫質調低\n' : ''}${fps < 10 ? fps.toFixed(1) : Math.round(fps)} FPS　${Math.round(view.drawn / 1000)}k 面\n${view.gpu}${free && !uiOpen ? `\n滑鼠沒有鎖住，滑到畫面邊邊會繼續轉\n原因：${lockWhy.slice(-90)}` : ''}`;
+  $('fps').textContent = `${slow > 4 ? '畫面有點慢：按 Esc 可以把畫質調低\n' : ''}${fps < 10 ? fps.toFixed(1) : Math.round(fps)} FPS　${Math.round(view.drawn / 1000)}k 面\n${view.gpu}${free && !uiOpen ? `\n滑鼠沒有鎖住，滑到畫面邊邊會繼續轉\n原因：${lockWhy.slice(-90)}` : mouse.blocked ? `\n擋掉滑鼠亂跳 ${mouse.blocked} 次` : ''}`;
   frames = 0;
   fpsT = 0;
 }

@@ -32,6 +32,7 @@ export function chaseCam(e, t, yaw, pitch, hit) {
   far = Math.max(0.3, Math.min(far, (hit(at, dir, far) ?? far) - 0.25));
   return [at.x + dir.x * far, at.z + dir.z * far, at.y + dir.y * far];
 }
+export const pingClass = (ms) => `ping${ms >= 200 ? ' bad' : ms >= 100 ? ' mid' : ''}`;
 export class Pals {
   constructor(hud) {
     this.root = make('pals');
@@ -44,7 +45,9 @@ export class Pals {
     this.down.append(this.downText, this.bar);
     this.watch = make('spect');
     this.ping = make('ping');
-    this.root.append(this.names, this.team, this.down, this.watch, this.ping);
+    this.list = make('mates');
+    this.team.append(this.ping, this.list);
+    this.root.append(this.names, this.team, this.down, this.watch);
     this.root.hidden = true;
     hud.append(this.root);
     this.tags = new Map();
@@ -85,11 +88,13 @@ export class Pals {
       this.tags.delete(id);
     }
     const mates = (w.team ?? []).filter((m) => m.id !== p.id);
-    this.set('team', mates.map((m) => `${m.name}|${m.color}|${Math.round(m.hp * 50)}|${m.state}`).join('\n'), () => {
-      this.team.replaceChildren(...mates.map((m) => {
+    this.set('team', mates.map((m) => `${m.name}|${m.color}|${Math.round(m.hp * 50)}|${m.state}|${w.pings?.get(m.id) ?? ''}`).join('\n'), () => {
+      this.list.replaceChildren(...mates.map((m) => {
         const row = make(`mate s${m.state}`);
         const name = make('who', `${m.name}${STATE[m.state] ? `　${STATE[m.state]}` : ''}${w.horde && m.state === 2 ? '，下一回合回來' : ''}`);
         name.style.color = css(m.color);
+        const ms = w.pings?.get(m.id);
+        if (ms !== undefined) name.append(make(pingClass(ms), `${ms}`));
         const bar = make('bar');
         const fill = document.createElement('i');
         fill.style.width = `${m.state >= 2 ? 0 : m.hp * 100}%`;
@@ -112,10 +117,11 @@ export class Pals {
       this.watch.hidden = !s;
       this.watch.textContent = s;
     });
-    const ms = v.rtt === null || v.rtt === undefined ? null : Math.round(v.rtt / 5) * 5;
+    const own = w.pings?.get(p.id) ?? v.rtt;
+    const ms = own === null || own === undefined ? null : Math.round(own);
     this.set('ping', ms, () => {
-      this.ping.textContent = ms === null ? '' : `延遲 ${ms} 毫秒`;
-      this.ping.className = `ping${ms >= 200 ? ' bad' : ms >= 100 ? ' mid' : ''}`;
+      this.ping.textContent = `延遲 ${ms === null ? '…' : `${ms} 毫秒`}`;
+      this.ping.className = pingClass(ms ?? 0);
     });
   }
 }

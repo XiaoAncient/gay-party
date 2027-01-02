@@ -10,7 +10,7 @@ import { Hurler, drawHurl } from './fhurl.js';
 import { Parts, at, curve, drawGun, drawMelee, drawViewMelee, facing, gunModel, joint, key, leftHand, rightHand } from './fmodel.js';
 import { hasHat, outfitOf } from './fsoldier.js';
 import { BEASTS } from './fbeast.js';
-import { DOWN, HURL, MATE, MOVES, SHAPES, ZOMB } from './fdata.js';
+import { DOWN, HIT, HURL, MATE, MOVES, SHAPES, ZOMB } from './fdata.js';
 import { CALM, carry, foreOf, loadWork, MateLoad, stowOf } from './fmate.js';
 import { between, drawHand } from './fhand.js';
 import { norm } from './fshape.js';
@@ -178,11 +178,17 @@ export function animate(A, e, dt, t = 1) {
   if (A.hitN !== e.hitN) {
     A.hitN = e.hitN;
     const a = e.hitDir - e.yaw;
-    A.pitV -= Math.cos(a) * 190 * e.hitPow;
-    A.rolV += Math.sin(a) * 150 * e.hitPow;
+    const cap = (v) => Math.max(-HIT.cap, Math.min(HIT.cap, v));
+    A.pitV = cap(A.pitV - Math.cos(a) * HIT.lean[0] * e.hitPow);
+    A.rolV = cap(A.rolV + Math.sin(a) * HIT.lean[1] * e.hitPow);
+    if (e.hitHead) A.snapV = cap((A.snapV ?? 0) - Math.cos(a) * HIT.snap * e.hitPow);
   }
   springTo(A, 'pit', 0, 13, 0.5, dt);
   springTo(A, 'rol', 0, 13, 0.5, dt);
+  if (A.snapV !== undefined) {
+    A.snap ??= 0;
+    springTo(A, 'snap', 0, 15, 0.55, dt);
+  }
   if (A.shotN !== e.shotN) {
     A.shotN = e.shotN;
     A.kickV += 95;
@@ -209,7 +215,7 @@ export function livePose(e, A, t = 1) {
   const breath = Math.sin(A.breath) * (1 - amp);
   const pit = lean + A.pit + breath * 0.5;
   const q = [0, 0, pit, s * 32 * f + stand, s * 32 * f - stand + bend(c), -s * 32 * f + stand, -s * 32 * f - stand + bend(-c),
-    A.up - 10 + A.kick * 0.5 - lean + breath * 0.7, 0, A.up - 10 + A.kick * 0.5 - lean + breath * 0.7, 0, -pit * 0.7, A.rol - l * 3 * amp, s * 15 * l + 3 * A.ready, -s * 15 * l - 3 * A.ready];
+    A.up - 10 + A.kick * 0.5 - lean + breath * 0.7, 0, A.up - 10 + A.kick * 0.5 - lean + breath * 0.7, 0, -pit * 0.7 + (A.snap ?? 0), A.rol - l * 3 * amp, s * 15 * l + 3 * A.ready, -s * 15 * l - 3 * A.ready];
   if (e.beast) claw(e, A, t, q);
   if (e.horde) hordePose(e, A, q, ph);
   if (e.kind === 'merchant') {

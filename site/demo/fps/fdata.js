@@ -244,6 +244,7 @@ export const TUNE = {
   numbers: 1,
   shake: 1,
   gore: 1,
+  raw: 1,
   guide: 1,
   spot: 1,
 };
@@ -263,12 +264,14 @@ export const TUNE_INFO = {
   numbers: [0, 1, 1, '傷害數字'],
   shake: [0, 1, 1, '鏡頭晃動'],
   gore: [0, 1, 1, '血和斷肢'],
+  raw: [0, 1, 1, '滑鼠原始訊號'],
   guide: [0, 1, 1, '新手指引'],
   spot: [0, 1, 1, '新手的聚光燈'],
 };
 export const TIP = { show: 7, read: 2.5, rest: 1.5, scan: 0.25, look: 35, hot: 4 };
 export const SPOT = { dim: 0.62, hold: 3.2, fade: 0.7, zoom: 0.45, look: 14, reach: 2.4, min: 64, most: 0.7, edge: 64, pad: 9, scan: 0.25, calm: 4, near: 40, heed: 0.2, brief: 15, back: 40 };
-export const MOUSE = { most: 0.5, big: 70, moving: 0.6, burst: 8, memory: 40, edge: 0.04, turn: [2.4, 1.1] };
+export const HIT = { mark: { block: 0.22, hit: 0.28, head: 0.4, kill: 0.6 }, pop: 0.7, ear: 0.42, flinch: [0.55, 1 / 45, 1.7, 0.45], lean: [290, 230], snap: 620, cap: 520 };
+export const MOUSE = { most: 0.5, big: 60, moving: 0.6, burst: 3, agree: 0.3, wait: 250, memory: 40, edge: 0.04, turn: [2.4, 1.1] };
 export const QUALITY = {
   high: { name: '高', scale: 1, msaa: 4, near: 42, grass: 46 },
   medium: { name: '中', scale: 0.85, msaa: 2, near: 28, grass: 32 },
@@ -415,12 +418,15 @@ export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
 export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
 export const ownKeys = (s) => s.replace(/按 Z/g, '按 V');
 export const NET = {
-  ver: 17,
+  ver: 18,
   port: 8789,
   back: 12,
   delay: 4,
   delayMax: 10,
   smooth: 12,
+  fly: 70,
+  pings: 64,
+  pingEvery: 15,
   hordeEvery: 3,
 };
 export const ROOM = {

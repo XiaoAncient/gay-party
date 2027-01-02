@@ -2,6 +2,7 @@
 import { MOUSE } from './fdata.js';
 export class MouseFilter {
   constructor() {
+    this.blocked = 0;
     this.reset();
   }
   reset(skip = 0) {
@@ -20,22 +21,44 @@ export class MouseFilter {
     const gap = this.t === null ? 16 : Math.max(1, Math.min(100, t - this.t));
     this.t = t;
     const d = Math.hypot(dx, dy);
-    const v = Math.hypot(this.vx, this.vy);
     const speed = d / Math.max(gap, 4);
+    let out = [dx, dy];
+    if (this.held) {
+      const [hx, hy, hs, ht] = this.held;
+      const same = dx * hx + dy * hy > 0.5 * d * Math.hypot(hx, hy) && (speed > hs * MOUSE.agree || d > Math.hypot(hx, hy) * MOUSE.agree) && t - ht < MOUSE.wait;
+      this.held = null;
+      if (same) {
+        this.learn(dx / gap, dy / gap, 1);
+        return [dx + hx, dy + hy];
+      }
+      this.blocked++;
+    }
+    const v = Math.hypot(this.vx, this.vy);
     const back = v > MOUSE.moving && dx * this.vx + dy * this.vy < 0;
     const huge = Math.abs(dx) > w * MOUSE.most || Math.abs(dy) > h * MOUSE.most;
-    const odd = (huge && (back || speed > 3 * v))
-      || (d > MOUSE.big && back)
-      || (d > MOUSE.big * 2 && speed > MOUSE.burst * Math.max(v, MOUSE.moving));
-    if (odd && !(this.held && dx * this.held[0] + dy * this.held[1] > 0)) {
-      this.held = [dx, dy];
-      return [0, 0];
-    }
-    this.held = null;
-    const k = 1 - Math.exp(-gap / MOUSE.memory);
-    this.vx += (dx / gap - this.vx) * k;
-    this.vy += (dy / gap - this.vy) * k;
-    return [dx, dy];
+    if (d > MOUSE.big && (back || speed > MOUSE.burst * Math.max(v, MOUSE.moving) || (huge && speed > 1.5 * v))) {
+      this.held = [dx, dy, speed, t];
+      out = [0, 0];
+    } else this.learn(dx / gap, dy / gap, 1 - Math.exp(-gap / MOUSE.memory));
+    return out;
+  }
+  learn(vx, vy, k) {
+    this.vx += (vx - this.vx) * k;
+    this.vy += (vy - this.vy) * k;
+  }
+}
+export function splitMoves(e) {
+  const list = e.getCoalescedEvents?.() ?? [];
+  const sum = list.reduce((a, q) => [a[0] + q.movementX, a[1] + q.movementY], [0, 0]);
+  return list.length > 1 && Math.abs(sum[0] - e.movementX) <= 1 && Math.abs(sum[1] - e.movementY) <= 1 ? list : [e];
+}
+export async function rawMouse(el, doc = document) {
+  if (doc.pointerLockElement !== el) return false;
+  try {
+    await el.requestPointerLock({ unadjustedMovement: true });
+    return doc.pointerLockElement === el;
+  } catch {
+    return false;
   }
 }
 export async function lockMouse(el, doc = document, wait = (ms) => new Promise((ok) => setTimeout(ok, ms))) {

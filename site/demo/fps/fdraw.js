@@ -23,6 +23,7 @@ import { SHINE } from './fshow.js';
 import { animate, drawScav, newAnim } from './fbody.js';
 import { shapeOf } from './fspec.js';
 import { flashSeen, flashSize, floorAt, groundStain, inside, muzzleSmoke, relative, severed, splash, stepGib, tracerOf } from './fgore.js';
+import { headOf } from './fray.js';
 import { lampOf } from './fsim.js';
 import { extractDefs, extractStatus } from '../../src/sim/raid.js';
 import { B } from '../../src/sim/tiles.js';
@@ -480,6 +481,15 @@ export class View {
   who(id) {
     const { w } = this;
     return w.enemies.find((e) => e.id === id) ?? w.pals?.find((e) => e.id === id);
+  }
+  muzzleOf(e) {
+    const m = this.men.find((q) => q.e === e);
+    const G = m?.bones.gun;
+    if (G && e.gun) return at(G, ...tipOf(e.gun.id, e.gun.att)).map((q, i) => q + m.off[i]);
+    const off = m?.off ?? this.place(e.x, e.y);
+    if (!off) return null;
+    const h = headOf(e);
+    return at(facing(h.x, h.z - (e.prone ? 0.08 : 0.2), h.y, e.yaw), 0.1, 0, 0.85).map((q, i) => q + off[i]);
   }
   stateOf(e) {
     let S = this.body.get(e.id);
@@ -1178,10 +1188,8 @@ export class View {
       }
       const e = this.who(f.id);
       if (!e || e.dead) continue;
-      const m = this.men.find((q) => q.e === e);
-      if (!m) continue;
-      const G = m.bones.gun;
-      const c = (G && e.gun ? at(G, ...tipOf(e.gun.id, e.gun.att)) : at(facing(e.x, 1.4 + (e.lift ?? 0), e.y, e.yaw), 0.1, 0, 1.05)).map((q, i) => q + m.off[i]);
+      const c = this.men.some((q) => q.e === e) && this.muzzleOf(e);
+      if (!c) continue;
       f.at = c;
       const s = (0.22 + Math.random() * 0.12) * (f.sup ? 0.3 : 1);
       const glow = FLARE[e.gun?.id];
@@ -1377,7 +1385,8 @@ export class View {
       }
     });
     for (const l of w.lasers) {
-      const a = [l.x0, 1.42, l.y0];
+      const by = this.who(l.id);
+      const a = (by && !by.dead && this.muzzleOf(by)) || [l.x0, 1.42, l.y0];
       const on = l.on >= 0;
       const b = [l.x1, on ? (l.on === w.player.id ? Math.max(0.3, eye[1] - 0.22) : 1.2) : 1.3, l.y1];
       const D = b.map((q, i) => q - a[i]);

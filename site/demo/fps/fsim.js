@@ -8,7 +8,6 @@ import { moveCircle, resolveCircle } from '../../src/sim/collision.js';
 import { updateNpc, canSee as canSee2D } from '../../src/sim/ai.js';
 import { updateBeast } from '../../src/sim/beasts.js';
 import { seekOn } from './fseek.js';
-import { sniperLasers } from '../../src/sim/sniper.js';
 import { updateThrowables, THROW_RANGE } from '../../src/sim/throwables.js';
 import { windUp } from './fthrow.js';
 import { updateRaid } from '../../src/sim/raid.js';
@@ -35,7 +34,7 @@ import { hasStim, isNeedle } from '../../src/sim/stims.js';
 import { NOISE, PLAYER, VISION } from '../../src/config.js';
 import { ENEMIES } from '../../src/data/enemies.js';
 import { ZOMBIE_MAP } from '../../src/data/maps.js';
-import { BODY, DOORS, DT, FREE_KIT, GORE, GUNPLAY, GUN_KG, HOME, IMPULSE, JUMP, LAMP_OFF, MOVES, NET, NIGHT, PRESS, RANGE, RECOIL, RELOAD, SHAPES, SHOVE, TEST, TOWER, TUNE, WHIZ, OFFICE } from './fdata.js';
+import { BODY, DOORS, DT, FREE_KIT, GORE, GUNPLAY, GUN_KG, HIT, HOME, IMPULSE, JUMP, LAMP_OFF, MOVES, NET, NIGHT, PRESS, RANGE, RECOIL, RELOAD, SHAPES, SHOVE, TEST, TOWER, TUNE, WHIZ, OFFICE } from './fdata.js';
 import { pushOut, vaultSpot } from './fsolid.js';
 import { sitesOf } from './fmine.js';
 import { NO_LEGS } from './fhorde.js';
@@ -199,6 +198,7 @@ export function step(w, cmd) {
     if (v) w.out.push(tally(w, v));
   }
 }
+const lasersOf = (w) => w.entities.filter((e) => e.laser && !e.dead && !e.frozen).map((e) => ({ id: e.id, x0: e.x, y0: e.y, x1: e.laser.x, y1: e.laser.y, on: e.laser.on }));
 export function stepAll(w, cmds) {
   const ev0 = w.events.length;
   w.tick++;
@@ -220,7 +220,7 @@ export function stepAll(w, cmds) {
   if (w.slip) ease(w.slip, SHOVE);
   for (const e of w.entities) if (e.kind === 'npc' && !e.frozen) stepNpc(w, e);
   if (!w.pve) flung(w);
-  w.lasers = sniperLasers(w);
+  w.lasers = lasersOf(w);
   launch(w);
   if (w.horde) {
     updateZombieMode(w, DT, ev0);
@@ -394,7 +394,7 @@ export function spreadOf(w, p) {
   const air = p.hop > 0 ? JUMP.spread * (1 - 0.5 * p.aim) : 0;
   return (deg * mul * (p.prone ? G.proneSpread : 1) + move + air) * (ammo?.spreadMul ?? 1) + p.bloom * G.bloom * (1 - 0.6 * p.aim);
 }
-function throwAt(p) {
+export function throwAt(p) {
   return p.pitch < -0.02 ? clamp(p.eye / Math.tan(-p.pitch), 1, THROW_RANGE) : THROW_RANGE;
 }
 function walk(w, p, input) {
@@ -1051,14 +1051,16 @@ function struck(w, v, e) {
   const b = v.at?.b;
   const d = b?.d ?? toward(v.fromX, v.fromY, v.x, v.y);
   const z = b?.z ?? poseOf(e).top * 0.7;
-  flinch(e, d, v.damage);
+  flinch(e, d, v);
   w.out.push({ type: 'hit', id: v.id, by: v.by, head: v.headshot, dmg: v.damage, ar: v.ar, bounced: v.bounced, melee: v.melee, crit: v.crit, fire: v.fire, gun: b?.gun ?? null, tur: v.tur, x: b?.x ?? v.x, y: b?.y ?? v.y, z, d, dead: e.dead, beast: Boolean(e.beast), dummy: e.kind === 'target' });
   if (e.kind === 'player') w.out.push({ type: 'hurt', to: e.id, from: Math.atan2(v.fromY - e.y, v.fromX - e.x), dmg: v.damage, ar: v.ar, fire: v.fire, melee: v.melee });
 }
-export function flinch(e, d, dmg) {
+export function flinch(e, d, { damage, headshot = false, bounced = false }) {
+  const [least, per, most, weak] = HIT.flinch;
   e.hitN++;
+  e.hitHead = Boolean(headshot && !bounced);
   e.hitDir = Math.atan2(d.y, d.x);
-  e.hitPow = Math.min(1.6, dmg / 40);
+  e.hitPow = Math.min(most, least + (damage ?? 0) * per) * (bounced ? weak : 1);
 }
 function toward(x0, y0, x1, y1) {
   const l = Math.hypot(x1 - x0, y1 - y0) || 1;

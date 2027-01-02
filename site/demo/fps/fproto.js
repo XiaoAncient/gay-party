@@ -167,6 +167,26 @@ export function cleanSelf(v, w) {
   }
   return out;
 }
+const KINDS_FLY = ['frag', 'smoke', 'flash', 'molotov', 'decoy', 'shell', 'ray'];
+export function packFlyer(g) {
+  return [g.id, index(KINDS_FLY, g.kind), r(g.x), r(g.y), r(g.ox ?? g.x), r(g.oy ?? g.y), r(Math.atan2(g.dy, g.dx)), g.landed ? -1 : r(g.left ?? 0), r(g.t ?? 0), g.owner ?? -1, (g.shell ? 1 : 0) + (g.energy ? 2 : 0)];
+}
+export function cleanFlyer(v, w) {
+  if (!Array.isArray(v) || !Number.isInteger(v[0]) || !KINDS_FLY[v[1]] || ![2, 3, 4, 5].every((i) => Number.isFinite(v[i]))) return null;
+  const [x, y, ox, oy] = [2, 3, 4, 5].map((i) => num(v[i], 0, i % 2 ? w.map.h : w.map.w));
+  const a = num(v[6], -7, 7);
+  const left = num(v[7], -1, 200, -1);
+  return {
+    id: v[0], kind: KINDS_FLY[v[1]], x, y, px: x, py: y, ox, oy, dx: Math.cos(a), dy: Math.sin(a), landed: left < 0, left: Math.max(0, left), t: num(v[8], 0, 60),
+    owner: Number.isInteger(v[9]) ? v[9] : -1, shell: (v[10] & 1) !== 0, energy: (v[10] & 2) !== 0,
+  };
+}
+export const packLaser = (l) => [l.id, r(l.x0), r(l.y0), r(l.x1), r(l.y1), l.on];
+export function cleanLaser(v, w) {
+  if (!Array.isArray(v) || !Number.isInteger(v[0]) || ![1, 2, 3, 4].every((i) => Number.isFinite(v[i]))) return null;
+  const [x0, y0, x1, y1] = [1, 2, 3, 4].map((i) => num(v[i], 0, i % 2 ? w.map.w : w.map.h));
+  return { id: v[0], x0, y0, x1, y1, on: Number.isInteger(v[5]) ? v[5] : -1 };
+}
 const SOUNDS = ['step', 'gun', 'shout', 'door', 'impact', 'reload', 'search', 'swing', 'whistle', 'generator', 'meleeHit', 'bark', 'groan', 'shriek', 'roar', 'explosion', 'smoke', 'thud', 'breaker'];
 const S = {
   shot: { id: 'id', gun: 'gun!', x: 'pos', y: 'pos', z: 'z', yaw: 'ang', sup: 'b', bow: 'b', noise: 'r' },
@@ -246,5 +266,10 @@ export function cleanEvent(ev, w) {
     if (v === undefined && !OPTIONAL[k]) return null;
     out[k] = v;
   }
+  return out;
+}
+export function cleanPings(list) {
+  const out = new Map();
+  for (const v of list.slice(0, 8)) if (Array.isArray(v) && Number.isInteger(v[0]) && Number.isFinite(v[1])) out.set(v[0], Math.max(0, Math.min(999, Math.round(v[1]))));
   return out;
 }
