@@ -5,7 +5,7 @@ import { zoneOf } from '../../src/sim/zones.js';
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TRACKS = { title: 'title', safe: 'safehouse', forest: 'forest', mine: 'mine', city: 'city', combat: 'combat', asylum: 'zombie' };
 export const musicFiles = () => Object.values(TRACKS).map((n) => `${n}.mp3`);
-export const trackOf = ({ on, home, combat, map = 'forest' }) => (!on ? 'title' : home ? 'safe' : combat ? 'combat' : map);
+export const trackOf = ({ on, home, combat, map = 'forest' }) => (!on ? 'title' : home ? 'safe' : combat ? 'combat' : TRACKS[map] ? map : 'forest');
 export function sceneOf(w, inside) {
   if (w.safehouse) return AMBIENT.scene.home;
   if (w.horde) return AMBIENT.scene.asylum;

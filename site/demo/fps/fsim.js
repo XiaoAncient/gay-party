@@ -10,6 +10,7 @@ import { updateBeast } from '../../src/sim/beasts.js';
 import { seekOn } from './fseek.js';
 import { sniperLasers } from '../../src/sim/sniper.js';
 import { updateThrowables, THROW_RANGE } from '../../src/sim/throwables.js';
+import { windUp } from './fthrow.js';
 import { updateRaid } from '../../src/sim/raid.js';
 import { emitNoise, pruneNoises } from '../../src/sim/noise.js';
 import { closeDoor, openDoor, unlockDoor } from '../../src/sim/doors.js';
@@ -60,7 +61,7 @@ export function dirOf(yaw, pitch) {
 }
 export const emptyCmd = () => ({
   fwd: 0, side: 0, sprint: false, aiming: false, fire: false, firePressed: false, crouch: false, prone: false, lean: 0, jump: false, lamp: false, ping: null, use: false, ease: false, useHeld: false,
-  reload: false, ammo: false, heal: false, throw: null, place: false, slot: -1, actions: [], yaw: null, pitch: null, show: null,
+  reload: false, ammo: false, heal: false, throw: null, stow: false, place: false, slot: -1, actions: [], yaw: null, pitch: null, show: null,
 });
 export function createWorld(seed, { tune = TUNE, loadout = FREE_KIT, upgrades, at = null, map } = {}) {
   const w = createRaid(seed, null, { loadout, upgrades, map });
@@ -419,8 +420,9 @@ function stepPlayer(w, p, c) {
   p.show = c.show ?? null;
   if (Number.isFinite(w.school?.brief)) {
     if (c.firePressed || c.throw) w.out.push({ type: 'notice', to: p.id, text: '先看完介紹，等一下就開打' });
-    c = { ...c, fire: false, firePressed: false, throw: null };
+    c = { ...c, fire: false, firePressed: false, throw: null, stow: true };
   }
+  c = windUp(w, p, c);
   if (p.reloadT <= 0) p.press = false;
   loadOrder(w, p, c);
   if (p.press && p.reloadT > 0) pressing(w, p, c);
@@ -1015,6 +1017,7 @@ function translate(w) {
   for (const v of w.events.splice(0)) {
     const e = w.byId.get(v.id);
     if (v.type === 'zsummon' && e) e.castAt = w.time;
+    if (v.type === 'throw' && e) Object.assign(e, { threwAt: w.time, threw: v.kind });
     if (v.type === 'zscream' && e) e.screamAt = w.time;
     if (v.type === 'zrespawn' && e) standUp(e);
     if (v.type === 'muzzle') fired(w, v, e);

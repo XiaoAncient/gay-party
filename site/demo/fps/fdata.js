@@ -155,7 +155,7 @@ export const FREE_KIT = {
 };
 export const MATE = { blade: [0.56, 0.05], med: [0.52, -0.1], arm: 1.75, idle: [0.13, 0.4, 0.27], rest: [0.3, 0.76, 0.16], mouth: [0.27, 0.02], fore: 0.26, swap: { put: 0.34, grab: 0.24, left: 0.45, hurry: 1.7, drop: 0.3 }, elbow: 9 };
 export const MED = { slow: [0.16, 0.2, 0.16], fast: [0.07, 0.07, 0.14], drop: 0.36, turns: 5 };
-export const TOSS = { time: 0.42, grab: 0.08, back: 0.18 };
+export const HURL = { ready: 0.46, leave: 0.11, end: 0.34, cue: { pin: 0.19, light: 0.01 }, hand: [0.09, 0.11, 0.14], fly: [1.9, 1.5], trail: 3.2, hop: [[0.3, 0.2], [0.48, 0.06]], foe: [0.3, 0.3] };
 export const DOWN = { stow: 0.14, hands: 0.5, up: 0.28, kneel: 0.34, dip: 0.55, jolt: 2.6, roll: 0.13, stride: 0.95, look: [0.7, 1.15, 2.1, 2.6], press: [0.62, 0.74], pair: 2, shot: 0.7 };
 export const NIGHT = {
   range: VISION.range, cone: VISION.coneDeg, aimRange: VISION.aimRange, aimCone: VISION.aimConeDeg,
@@ -200,6 +200,13 @@ export const FX = {
   bare: [3, 0.42], vest: [3, 0.4], stop: [3, 0.62], stab: [3, 0.32], bark: [3, 0.52],
   bigsw: [3, 0.6], bighit: [3, 0.58], axesw: [3, 0.46], axehit: [3, 0.58], wrenchsw: [3, 0.55], wrenchhit: [3, 1.15],
   ritualsw: [3, 0.6], ritualhit: [3, 0.32], fastsw: [3, 0.67], fasthit: [3, 0.46], plasticsw: [3, 0.5], plastichit: [3, 0.85],
+  bearidle: [2, 0.93], bearalert: [2, 0.84], beardeath: [1, 1.7], mistidle: [2, 0.37], mistalert: [2, 0.59], mistdeath: [1, 0.96],
+  runneridle: [2, 1], runneralert: [2, 0.68], runnerdeath: [1, 1.2], jumpidle: [2, 0.88], jumpalert: [2, 0.89], jumpdeath: [1, 0.93],
+  grabidle: [2, 0.95], grabalert: [2, 1.6], grabdeath: [1, 1.4], crawlidle: [2, 1.2], crawlalert: [2, 1.4], crawldeath: [1, 0.95],
+  bloatidle: [2, 0.46], bloatalert: [2, 0.73], bloatdeath: [1, 0.66], spitidle: [2, 0.49], spitalert: [2, 0.93], spitdeath: [1, 0.62],
+  screamidle: [2, 0.51], screamalert: [2, 0.55], screamdeath: [1, 0.85],
+  pin: [3, 0.3], light: [1, 0.3],
+  horn: [1, 0.38], heli: [1, 1], boat: [1, 1],
 };
 export const BLADES = {
   melee_machete: 'big', melee_kukri: 'big', melee_bowie: 'big', melee_axe: 'axe', melee_wrench: 'wrench', melee_ritual: 'ritual',
@@ -207,7 +214,12 @@ export const BLADES = {
 };
 export const PELLETS = { gap: 0.04, wall: 3 };
 export const BOOM_FAR = 30;
-export const CALLS = { zombie: { idle: 'moan', alert: 'zfound', death: 'zdead' }, dog: { bark: 'bark', alert: 'growl', death: 'whine' } };
+const call = (g) => ({ idle: `${g}idle`, alert: `${g}alert`, death: `${g}death` });
+const MOAN = { idle: 'moan', alert: 'zfound', death: 'zdead' };
+export const CALLS = {
+  zombie: MOAN, armored: { ...MOAN, lp: 900 }, dog: { bark: 'bark', alert: 'growl', death: 'whine' },
+  bear: call('bear'), mistman: call('mist'), runner: call('runner'), jumper: call('jump'), grabber: call('grab'), crawler: call('crawl'), bloater: call('bloat'), spitter: call('spit'), screamer: call('scream'),
+};
 export const RIPPLE = {
   max: 24, fuzz: 0.1, step: 0.7, life: 1.2, height: 0.9, edge: 34,
   loud: ['gun', 'shout', 'shriek', 'bark', 'explosion', 'roar'],
@@ -397,13 +409,13 @@ export const AMBIENT = {
 };
 export const LOW = { beat: 0.3, half: 0.5, quarter: 0.25 };
 export const VISIT = { boat: 26, heli: 14 };
-export const MOTOR = { heli: 0.9, boat: 0.5, far: 95 };
+export const MOTOR = { heli: 0.9, boat: 0.5, far: 95, loop: [0.15, 3.45], rec: { heli: 0.45, boat: 0.28 } };
 export const PING_UI = { far: 60, hold: 0.22, dead: 24, max: 3 };
 export const NUMBERS = { max: 24, join: 0.12, life: 0.9, crit: 1.3, up: 34 };
 export const TRACER = { bright: 1.15, long: 4.2, bolt: [0.4, 0.27, 0.13] };
 export const ownKeys = (s) => s.replace(/按 Z/g, '按 V');
 export const NET = {
-  ver: 16,
+  ver: 17,
   port: 8789,
   back: 12,
   delay: 4,

@@ -13,6 +13,8 @@ import { rayBody, rayWorld } from './fray.js';
 import { cleanAttachments } from '../../src/data/attachments.js';
 import { cleanBody, cleanEvent, cleanSelf, packCmd, readFoe } from './fproto.js';
 import { climbHunch } from './fzombie.js';
+import { windUp } from './fthrow.js';
+import { THROW_COOLDOWN } from '../../src/sim/throwables.js';
 const r2 = (v) => Math.round(v * 100) / 100;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const heldUid = (p) => `${p.slot}:${(p.slot === 2 ? p.melee : p.weapons[p.slot])?.uid ?? ''}`;
@@ -186,6 +188,10 @@ export class Mirror {
     const { w } = this;
     const p = w.player;
     p.was = { aim: p.aim, kick: p.kick, kickYaw: p.kickYaw, push: p.push };
+    const raw = c;
+    if (p.throwCd > 0) p.throwCd -= DT;
+    c = windUp(w, p, c);
+    if (c.throw) p.throwCd = THROW_COOLDOWN;
     stepBody(w, p, c, walkSelf);
     if (p.fireCd > 0) p.fireCd -= DT;
     if (p.reloadT > 0) p.reloadT = Math.max(0, p.reloadT - DT);
@@ -194,7 +200,7 @@ export class Mirror {
     const shoot = this.canShoot(c);
     if (this.canSlash(c)) this.localSlash();
     stepHands(w, p, c);
-    const q = this.send(packCmd({ ...c, yaw: p.angle, pitch: p.pitch, kick: p.kick, kickYaw: p.kickYaw, view: Math.max(0, r2(this.view ?? 0)) }));
+    const q = this.send(packCmd({ ...raw, yaw: p.angle, pitch: p.pitch, kick: p.kick, kickYaw: p.kickYaw, view: Math.max(0, r2(this.view ?? 0)) }));
     if (q === null) return;
     this.sent.push({ q, c });
     if (c.reload || c.slot >= 0 || c.ammo || c.heal || c.throw || c.actions.length || c.jump) this.busy = q;
@@ -263,6 +269,7 @@ export class Mirror {
       if (w.tune.gore === 0) ev.gone = [];
     }
     if (ev.type === 'zsummon' && e) e.castAt = w.time;
+    if (ev.type === 'throw' && e) Object.assign(e, { threwAt: w.time, threw: ev.kind });
     if (ev.type === 'zscream' && e) e.screamAt = w.time;
     if (ev.type === 'notice' && w.zm) ev.text = ev.text.replaceAll('按 E', '按 F');
     if (ev.type === 'say') Object.assign(ev, { text: lineText(ev.kind, ev.line, ev.v, Boolean(e?.beast)), beast: Boolean(e?.beast) });
@@ -332,6 +339,7 @@ export class Mirror {
     if (e.reloadT > 0) e.reloadT = Math.max(0, e.reloadT - DT);
     if (e.swing) e.swing.t += DT;
     if (e.using) e.using.t = Math.min(e.using.total, e.using.t + DT);
+    if (e.windup) e.windup[e.windup.out < 0 ? 't' : 'out'] += DT;
     if (e.show) e.show.t = Math.min(e.show.len, e.show.t + DT);
     if (!e.horde) return;
     const { climbK, lift = 0 } = e.hz ?? {};
@@ -368,7 +376,7 @@ export class Mirror {
       if (!b) continue;
       const first = !e.death;
       if (e.gun) e.gun.att = cleanAttachments(b.att, e.gun.id) ?? null;
-      Object.assign(e, { prone: b.prone, down: b.down, hot: e.kind === 'player' ? !b.down || b.hot : b.hot, lamp: b.lamp, crouching: b.crouching, leanOff: b.leanOff, hop: b.hop, reloadT: b.reloadT, reloadDur: b.reloadDur, reloadEmpty: b.reloadEmpty, heed: b.heed, using: b.using, show: b.show, helping: b.helping && e.kind === 'player' && !e.dead && !e.downed });
+      Object.assign(e, { windup: b.windup, prone: b.prone, down: b.down, hot: e.kind === 'player' ? !b.down || b.hot : b.hot, lamp: b.lamp, crouching: b.crouching, leanOff: b.leanOff, hop: b.hop, reloadT: b.reloadT, reloadDur: b.reloadDur, reloadEmpty: b.reloadEmpty, heed: b.heed, using: b.using, show: b.show, helping: b.helping && e.kind === 'player' && !e.dead && !e.downed });
       if (e.horde) {
         const { zstate, win, climbK, act } = b.horde;
         if (climbK === null || !(e.climbK >= 0)) e.climbK = climbK;

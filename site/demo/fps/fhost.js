@@ -89,7 +89,7 @@ export class FpsHost extends GameHost {
       }
       if (sess.stage === 'lobby') continue;
       let c;
-      if (!sess.queue.length) c = ++sess.idle > INPUT_IDLE * SIM_HZ ? { ...emptyCmd(), yaw: sess.last.yaw, pitch: sess.last.pitch } : holdCmd(sess.last);
+      if (!sess.queue.length) c = ++sess.idle > INPUT_IDLE * SIM_HZ ? { ...emptyCmd(), yaw: sess.last.yaw, pitch: sess.last.pitch, throw: sess.last.throw } : holdCmd(sess.last);
       else {
         sess.idle = 0;
         c = sess.queue.shift();

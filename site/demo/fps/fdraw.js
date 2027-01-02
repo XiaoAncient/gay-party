@@ -13,11 +13,12 @@ import { bladeBits, meleeGeo } from './fblades.js';
 import { caseBits, caseGeo } from './fknives.js';
 import { drawDown, pairUp } from './fdown.js';
 import { drawMed, medGeo } from './fmed.js';
+import { drawHurl } from './fhurl.js';
 import { BEASTS } from './fbeast.js';
 import { buildHand } from './fhand.js';
 import { buildGore, buildOutfit, outfitOf } from './fsoldier.js';
 import { readModels } from './fassets.js';
-import { Parts, CAMERA, drawViewGun, drawViewMelee, drawToss, sightOf, tipOf, facing, joint, at } from './fmodel.js';
+import { Parts, CAMERA, drawViewGun, drawViewMelee, sightOf, tipOf, facing, joint, at } from './fmodel.js';
 import { SHINE } from './fshow.js';
 import { animate, drawScav, newAnim } from './fbody.js';
 import { shapeOf } from './fspec.js';
@@ -27,7 +28,7 @@ import { extractDefs, extractStatus } from '../../src/sim/raid.js';
 import { B } from '../../src/sim/tiles.js';
 import { smokeRadius } from '../../src/sim/throwables.js';
 import { WEAPONS } from '../../src/data/items.js';
-import { CLIMB, DRAW, FLASH, GORE, GUNPLAY, HOME, MOVES, NIGHT, QUALITY, SCHOOL, TEST, TOWER } from './fdata.js';
+import { CLIMB, DRAW, FLASH, GORE, GUNPLAY, HOME, HURL, MOVES, NIGHT, QUALITY, SCHOOL, TEST, TOWER } from './fdata.js';
 import { dummyGeo } from './fhome.js';
 import { isBoards, zombGeo, zombThings } from './fasylum.js';
 import { isOffice, officeEvent, officeFx, officeGeo } from './fotfx.js';
@@ -905,10 +906,12 @@ export class View {
       } else if (v.heal) {
         drawMed(this.out, v.heal);
         view = { tip: [0, 0, -0.5], dot: null };
+      } else if (v.hurl) {
+        const { flame, spark } = drawHurl(this.out, v.hurl);
+        view = { tip: [0, 0, -0.5], dot: null, flame, spark };
       } else if (it?.kind === 'gun') view = drawViewGun(this.out, it.id, { ...v, att: it.att, lean });
       else if (it) view = drawViewMelee(this.out, it.id, { ...v, lean }, v.swing);
       else {
-        if (v.toss) drawToss(this.out, v.toss);
         view = { tip: [0, 0, -0.5], dot: null };
       }
       const dir = (a) => [0, 1, 2].map((i) => B.r[i] * a[0] + B.u[i] * a[1] - B.f[i] * a[2]);
@@ -1045,6 +1048,8 @@ export class View {
     (this.flashes ?? []).slice(-2).forEach((f) => f.at && put(f.at, 0.8));
     for (const b of this.booms) if (b.t < 0.35 && this.place(b.x, b.y) === STAY) put([b.x, 1.1, b.y], (b.white ? 16 : 9) * (1 - b.t / 0.35) ** 2);
     const near = (this.w.fires ?? []).filter((f) => this.place(f.x, f.y) === STAY).map((f) => [Math.hypot(f.x - eye[0], f.y - eye[2]), f]).filter(([d]) => d < 45).sort((a, b) => a[0] - b[0]);
+    for (const g of this.w.throwables) if (g.kind === 'molotov' && !g.landed && !g.shell && this.place(g.x, g.y) === STAY) put([g.x, this.flight(g)[0], g.y], 0.7);
+    if (this.torch) put(this.torch.at, 0.28 * this.torch.k);
     if (this.w.horde) for (const [x, h, y, k] of hordeLights(this.w, eye, this.time)) put([x, h, y], k);
     for (const [, f] of near.slice(0, 2)) put([f.x, 0.7, f.y], (0.9 + 0.25 * Math.sin(this.time * 13 + f.x)) * Math.min(1, (f.dur - f.t) / 1.5));
     return {
@@ -1193,17 +1198,23 @@ export class View {
     const out = [];
     const near = (x, y) => Math.hypot(x - eye[0], y - eye[2]) < Math.min(v.far, 60) && this.place(x, y) === STAY;
     for (const o of visitors(w, this.time)) if (o.zone === this.zone && Math.hypot(o.x - eye[0], o.y - eye[2]) < v.far + 20) out.push({ list: o.list, sky: 1 });
+    for (const id of this.landed?.keys() ?? []) if (!w.throwables.some((g) => g.id === id)) this.landed.delete(id);
     for (const g of w.throwables) {
       if (g.energy || !near(g.x, g.y) || (!g.landed && g.t < 0.08)) continue;
       const x = (g.px ?? g.x) + (g.x - (g.px ?? g.x)) * v.alpha;
       const y = (g.py ?? g.y) + (g.y - (g.py ?? g.y)) * v.alpha;
-      const h = heightOf(g)[0] + (w.wells ? liftAt(w, x, y) : 0);
+      const h = this.flight(g)[0] + (w.wells ? liftAt(w, x, y) : 0);
       const kind = g.shell ? 'grenade' : g.kind;
       const a = Math.atan2(g.dy, g.dx);
-      const M = joint(facing(x, h, y, a), 0, 0, 0, g.landed ? 0 : g.shell ? 0 : g.t * 9, 0, g.landed && !g.shell && kind !== 'decoy' ? 1.45 : 0);
+      const roll = g.landed ? (1 - Math.min(1, this.flight(g)[1] / HURL.hop.at(-1)[0])) ** 2 * 7 : g.t * 9;
+      let M = joint(facing(x, h, y, a), 0, 0, 0, g.shell ? 0 : roll, 0, g.landed && !g.shell && kind !== 'decoy' ? 1.45 : 0);
       if (g.landed && kind === 'decoy') {
         const s = w.time * 9.8;
         Object.assign(M, joint(facing(x, 0.085 + Math.abs(Math.sin(s)) * 0.025, y, a + Math.PI + Math.sin(s * 0.5) * 0.5), 0, 0, 0, 0, 0, Math.sin(s) * 0.22));
+      }
+      if (!g.shell) {
+        const k = HURL.fly[g.landed ? 1 : 0];
+        M = { o: M.o, r: M.r.map((q) => q * k), u: M.u.map((q) => q * k), f: M.f.map((q) => q * k) };
       }
       if (!this.parts[`throw.${kind}`]) this.wear(`throw.${kind}`, false);
       out.push({ list: [[`throw.${kind}`, M, 1, '']], sky: this.lightAt({ x, y }) });
@@ -1219,6 +1230,69 @@ export class View {
       out.push({ list: [[`thing.dummy${e.armor?.cls ?? 0}`, M, 1, '']], sky: this.lightAt(e) });
     }
     return out;
+  }
+  flight(g) {
+    if (!g.landed || g.shell || g.kind === 'decoy') return [heightOf(g)[0], g.landed ? 9 : 0];
+    this.landed ??= new Map();
+    if (!this.landed.has(g.id)) this.landed.set(g.id, this.time);
+    const t = this.time - this.landed.get(g.id);
+    let from = 0;
+    for (const [to, high] of HURL.hop) {
+      if (t < to) {
+        const u = (t - from) / (to - from);
+        return [heightOf(g)[0] + high * 4 * u * (1 - u), t];
+      }
+      from = to;
+    }
+    return [heightOf(g)[0], t];
+  }
+  tongue(c, B, size, k, n = 7) {
+    for (let i = 0; i < n; i++) {
+      const u = (this.time * (1.7 + hash(i, 3)) + hash(i, 5)) % 1;
+      const z = size * (1 - u * 0.6) * (0.8 + 0.4 * hash(i, 8));
+      const q = (1 - u) * k;
+      this.quad([c[0] + (hash(i, 1) - 0.5) * size * 0.5, c[1] + u * size * 1.9, c[2] + (hash(i, 2) - 0.5) * size * 0.5], B.r.map((v) => v * z * 0.75), [0, z, 0], 5, [2.6 * q, 1.0 * q, 0.24 * q], hash(i, 2) + this.time * 0.3);
+    }
+  }
+  trails(v, eye, B) {
+    for (const g of this.w.throwables) {
+      if (g.shell || g.energy || this.place(g.x, g.y) !== STAY || Math.hypot(g.x - eye[0], g.y - eye[2]) > Math.min(v.far, 60)) continue;
+      const up = this.w.wells ? liftAt(this.w, g.x, g.y) : 0;
+      const x = (g.px ?? g.x) + (g.x - (g.px ?? g.x)) * v.alpha;
+      const y = (g.py ?? g.y) + (g.y - (g.py ?? g.y)) * v.alpha;
+      if (g.landed) {
+        if (g.kind === 'decoy' || g.kind === 'molotov' || !(v.dt > 0) || Math.random() > v.dt * 14) continue;
+        const q = () => Math.random() - 0.5;
+        this.bits.push({ kind: 2, a: 0.3, x, y, z: up + this.flight(g)[0] + 0.08, vx: q() * 0.1, vy: q() * 0.1, vz: 0.35, s: 0.05, t: 0.9, life: 0.9, col: [0.5, 0.5, 0.48], g: 0, grow: 3 });
+        continue;
+      }
+      const gone = Math.hypot(x - (g.ox ?? x), y - (g.oy ?? y));
+      const n = 9;
+      const long = Math.min(HURL.trail, Math.max(0, gone - 0.7));
+      const at = (i) => {
+        const back = (long * i) / n;
+        const o = { ...g, x: x - g.dx * back, y: y - g.dy * back, left: (g.left ?? 0) + back };
+        return [o.x, heightOf(o)[0] + up, o.y];
+      };
+      const fire = g.kind === 'molotov';
+      const col = fire ? [1.5, 0.5, 0.1] : g.kind === 'flash' ? [0.62, 0.74, 1] : [0.72, 0.68, 0.56];
+      for (let i = 0; i < n && long > 0.05; i++) {
+        const [a, b] = [at(i), at(i + 1)];
+        const c = a.map((q, j) => (q + b[j]) / 2);
+        const D = b.map((q, j) => q - a[j]);
+        const e = c.map((q, j) => q - eye[j]);
+        const s = [D[1] * e[2] - D[2] * e[1], D[2] * e[0] - D[0] * e[2], D[0] * e[1] - D[1] * e[0]];
+        const l = Math.hypot(...s) || 1;
+        const k = (1 - (i + 0.5) / n) ** 1.5;
+        const wide = (0.042 + Math.hypot(...e) * 0.0026) * (0.35 + 0.65 * k);
+        this.quad(c, D.map((q) => q * 0.52), s.map((q) => (q / l) * wide), 0, col.map((q) => q * k));
+      }
+      if (fire) this.tongue(at(0), B, 0.2, 1, 9);
+      else if (long > 0.05) {
+        const r = 0.13 + Math.hypot(x - eye[0], y - eye[2]) * 0.006;
+        this.quad(at(0), B.r.map((q) => q * r), B.u.map((q) => q * r), 8, col.map((q) => q * 0.7));
+      }
+    }
   }
   areas(v, eye, B) {
     const { w } = this;
@@ -1251,6 +1325,8 @@ export class View {
       }
       if (v.dt > 0 && Math.random() < v.dt * 9) this.bits.push({ kind: 2, a: 0.35, x: f.x + (Math.random() - 0.5) * f.radius, y: f.y + (Math.random() - 0.5) * f.radius, z: 1.1, vx: 0.2, vy: 0.1, vz: 1.3, s: 0.3, t: 1.6, life: 1.6, col: [0.07, 0.065, 0.06], g: 0, grow: 2.8 });
     }
+    this.trails(v, eye, B);
+    for (const m of this.men) if (m.see && m.bones.fx?.flame) this.tongue(m.bones.fx.flame.at, B, 0.07, m.bones.fx.flame.k);
     for (const m of this.men) {
       const F = flameOf(m.e);
       if (!F || m.d > 60) continue;
@@ -1355,6 +1431,14 @@ export class View {
       const [x, z, y] = a.map((q, i) => q + (b[i] - q) * k);
       const q = () => Math.random() - 0.5;
       this.bits.push({ kind: 2, a: m.a, x, y, z, vx: q() * 0.06, vy: q() * 0.06, vz: -0.03 - Math.random() * 0.05, s: m.size * (0.7 + Math.random() * 0.7), t: m.life, life: m.life, col: [0.3, 0.5, 0.55], g: 0, grow: 2 });
+    }
+    this.torch = null;
+    if (view.flame || view.spark) {
+      this.gl.depthRange(0, GUN_DEPTH);
+      if (view.spark) this.tongue(pos(view.spark), B, 0.012, 1, 5);
+      if (view.flame) this.tongue(pos(view.flame.at), B, 0.034 * (0.5 + 0.5 * view.flame.k), view.flame.k);
+      this.flushFx(view.vp);
+      this.torch = { at: pos(view.flame?.at ?? view.spark), k: view.flame ? 0.4 + 0.6 * view.flame.k : 0.4 };
     }
     if (view.fire) {
       this.gl.depthRange(0, GUN_DEPTH);

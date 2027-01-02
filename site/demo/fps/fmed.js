@@ -64,6 +64,9 @@ export class Scene {
     const s = k * k * (3 - 2 * k);
     Object.assign(this, { out, tint, mate: elbow !== null, lift: 0, low: (1 - s) * MED.drop, E: { L: elbow?.L ?? ELBOW.L, R: elbow?.R ?? ELBOW.R }, wrist: {}, H: {} });
   }
+  cam(o) {
+    return cam([o[0], o[1] - this.low, o[2]]);
+  }
   cuff(d) {
     const t = Math.max(0, (d - 0.056) / 0.42);
     return this.mate ? { r: 0.0335 * MATE.arm, y: 0 } : { r: 0.0335 + 0.0225 * Math.min(1, t * 1.5), y: -0.012 * t };
@@ -73,7 +76,7 @@ export class Scene {
     const U = flat(u, F);
     const R = cross(U, F);
     const c = (v, q) => cam(v).map((n) => n * q);
-    this.out.add(`med.${name}`, { o: cam([o[0], o[1] - this.low, o[2]]), r: c(R, s[0]), u: c(U, s[1]), f: c(F, s[2]) }, this.tint);
+    this.out.add(name.includes('.') ? name : `med.${name}`, { o: cam([o[0], o[1] - this.low, o[2]]), r: c(R, s[0]), u: c(U, s[1]), f: c(F, s[2]) }, this.tint);
   }
   hand(side, o, f, r, h) {
     const F = unit(f);
@@ -405,6 +408,25 @@ export function medGeo() {
     g.set('gunmetal', [0.3, 0.75, 0.85]).loft([[-0.055, 0.95], [-0.052, 1], [0.03, 1], [0.038, 0.6]].map(([y, k]) => flatRing(0, y, 0, 0.017 * k, 0.017 * k, 2, 16)));
     g.set('polymer', WHITE).loft([[0.036, 1], [0.052, 1], [0.055, 0.8]].map(([y, k]) => flatRing(0, y, 0, 0.0095 * k, 0.0095 * k, 2, 12)));
     g.set('polymer', RED).loft([-0.02, 0].map((y) => flatRing(0, y, 0, 0.0174, 0.0174, 2, 16)), { cap: false });
+  });
+  make('pin', (g) => {
+    const wire = (pts, r) => g.loft(pts.map(([y, z], i) => {
+      const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+      return Array.from({ length: 6 }, (_, j) => {
+        const t = (j / 6) * Math.PI * 2;
+        return [Math.sin(t) * r, y + n[0] * Math.cos(t) * r, z + n[1] * Math.cos(t) * r];
+      });
+    }));
+    g.set('gunmetal', [1.25, 1.27, 1.3]);
+    wire(Array.from({ length: 17 }, (_, i) => [Math.sin((i / 16) * Math.PI * 2) * 0.0125, 0.0135 - Math.cos((i / 16) * Math.PI * 2) * 0.0125]), 0.0013);
+    wire([[0, -0.026], [0, 0.002]], 0.0011);
+  });
+  make('lighter', (g) => {
+    g.set('gunmetal', [1.1, 0.82, 0.34]).box(-0.0105, -0.03, -0.0058, 0.0105, 0.012, 0.0058, 0.002);
+    g.set('gunmetal', STEEL).box(-0.009, 0.012, -0.0045, 0.006, 0.022, 0.0045, 0.0008);
+    g.set('gunmetal', [1.1, 0.82, 0.34]).box(0.0105, 0.01, -0.0058, 0.027, 0.0135, 0.0058, 0.001).box(0.0235, 0.0135, -0.0058, 0.027, 0.029, 0.0058, 0.001);
   });
   make('cut', (g) => {
     g.set('leather', [0.95, 0.62, 0.48]).loft([[-0.06, 0.2], [-0.045, 0.9], [0, 1], [0.045, 0.9], [0.06, 0.2]].map(([z, k]) => ring(0, -0.005, z, 0.021 * k, 0.0085 * k, 2, 12)));

@@ -128,7 +128,8 @@ export const BEASTS = {
     death: { f0: [55, 62], f1: 0.5, dur: [1.1, 1.4], v: 'o', v2: 'u', rat: 14, ratD: 0.9, vib: 2, br: 0.4, lp: 800, vol: 0.5, fm: 0.75 },
   },
 };
-for (const [kind, set] of Object.entries({ patient: 'runner', mutant: 'bear', sewerhunter: 'runner', sewerpouncer: 'jumper', sewerlurker: 'grabber', sewerboss: 'bear', director: 'zombie', shade: 'jumper', snagger: 'grabber', butcher: 'tank', plague: 'bloater', summoner: 'screamer', giant: 'tank', stitch: 'bloater', stitchling: 'crawler', burner: 'armored', warden: 'runner', mistmother: 'mistman' })) BEASTS[kind] = BEASTS[set];
+const KIN = { patient: 'runner', mutant: 'bear', sewerhunter: 'runner', sewerpouncer: 'jumper', sewerlurker: 'grabber', sewerboss: 'bear', director: 'zombie', shade: 'jumper', snagger: 'grabber', butcher: 'tank', plague: 'bloater', summoner: 'screamer', giant: 'tank', stitch: 'bloater', stitchling: 'crawler', burner: 'armored', warden: 'runner', mistmother: 'mistman' };
+for (const [kind, set] of Object.entries(KIN)) BEASTS[kind] = BEASTS[set];
 const SPEAKS = new Set(['director']);
 const HEAVY = new Set(['bear', 'mutant', 'sewerboss', 'tank', 'butcher', 'giant', 'stitch', 'burner']);
 const HARD = new Set([F.WOOD, F.CONCRETE, F.PLANK, F.ASPHALT, F.GRAVEL, F.RAIL]);
@@ -362,7 +363,7 @@ export class Sfx {
     send.gain.value = ((wet ?? 0) + h.wet) * echo;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = h.lp;
+    lp.frequency.value = Math.min(h.lp, top ?? h.lp);
     lp.Q.value = 0.4;
     const pan = ctx.createPanner();
     pan.panningModel = 'HRTF';
@@ -618,8 +619,8 @@ export class Sfx {
     const now = this.ctx.currentTime;
     this.vocals = (this.vocals ?? []).filter((t) => now - t < 1);
     if (this.vocals.length >= 6 && mood !== 'death') return;
-    const rec = (BEASTS[kind] ? CALLS[kind] : CALLS.zombie)?.[mood];
-    if (rec && this.fx(rec, { at, far, vol, when })) return void this.vocals.push(now);
+    const set = CALLS[BEASTS[kind] ? KIN[kind] ?? kind : 'zombie'];
+    if (set?.[mood] && this.fx(set[mood], { at, far, vol, when, lp: set.lp })) return void this.vocals.push(now);
     const to = this.out(at, far, Math.min(1, o.vol * 2.2 * vol));
     if (!to) return;
     this.vocals.push(now);
@@ -1219,6 +1220,7 @@ export class Sfx {
   horn(w) {
     const boat = w.mapDef?.id === 'city';
     const deep = zoneOf(w, this.me.x, this.me.y) > 0;
+    if (!boat && this.fx('horn', { vol: deep ? 0.5 : 1, wet: 0.35, lp: deep ? 700 : undefined })) return;
     for (const f of boat ? [147, 185] : [620, 780]) this.tone(f, f * 0.97, boat ? 2.6 : 1.6, (boat ? 0.2 : 0.12) * (deep ? 0.5 : 1), { rise: 0.08, type: boat ? 'sawtooth' : 'triangle', wet: 0.6, lp: deep ? 260 : boat ? 700 : undefined });
   }
   motors(w, now) {
@@ -1230,17 +1232,18 @@ export class Sfx {
     for (const [name, rate, freq] of [['heli', 11, 420], ['boat', 7, 170]]) {
       const v = seen.find((q) => Boolean(q.heli) === (name === 'heli'));
       if (!v && !this.motor?.[name]) continue;
-      const m = ((this.motor ??= {})[name] ??= this.engine(rate, freq));
+      const m = ((this.motor ??= {})[name] ??= this.engine(rate, freq, name));
       const from = v && v.zone !== zone ? streetPos(w, v.x, v.y) : v;
       const d = !v ? 999 : v.zone === zone ? Math.hypot(v.x - me.x, v.y - me.y, v.z ?? 0) : Math.hypot(from.x - me.x, from.y - me.y) + 25;
-      const loud = MOTOR[name] * Math.max(0, 1 - d / MOTOR.far) ** 1.6 * (v && v.zone !== zone && zone ? 0.35 : 1);
+      const loud = (m.rec ? MOTOR.rec : MOTOR)[name] * Math.max(0, 1 - d / MOTOR.far) ** 1.6 * (v && v.zone !== zone && zone ? 0.35 : 1);
       m.g.gain.setTargetAtTime(this.paused ? 0 : loud, now, 0.15);
-      m.f.frequency.setTargetAtTime(v && v.zone === zone ? freq * 3 : freq, now, 0.2);
+      m.f.frequency.setTargetAtTime(v && v.zone === zone ? (m.rec ? 9000 - d * 60 : freq * 3) : freq, now, 0.2);
       if (v) for (const [k, q] of [['positionX', from.x], ['positionY', v.zone === zone ? (v.z ?? 1) : 12], ['positionZ', from.y]]) m.pan[k].setTargetAtTime(q, now, 0.05);
     }
   }
-  engine(rate, freq) {
+  engine(rate, freq, name) {
     const { ctx } = this;
+    const rec = this.buf[`fx_${name}_1`];
     const src = ctx.createBufferSource();
     const f = ctx.createBiquadFilter();
     const chop = ctx.createGain();
@@ -1248,10 +1251,18 @@ export class Sfx {
     const deep = ctx.createGain();
     const g = ctx.createGain();
     const pan = ctx.createPanner();
-    src.buffer = this.white;
     src.loop = true;
     f.type = 'lowpass';
     f.frequency.value = freq;
+    if (rec) {
+      Object.assign(src, { buffer: rec.b, loopStart: MOTOR.loop[0], loopEnd: MOTOR.loop[0] + MOTOR.loop[1] });
+      Object.assign(pan, { panningModel: 'HRTF', rolloffFactor: 0 });
+      g.gain.value = 0;
+      src.connect(f).connect(g).connect(pan).connect(this.world);
+      src.start(0, MOTOR.loop[0]);
+      return { g, f, pan, rec: true };
+    }
+    src.buffer = this.white;
     chop.gain.value = 0.55;
     lfo.type = 'sawtooth';
     lfo.frequency.value = rate;

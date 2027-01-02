@@ -6,10 +6,11 @@ import { OT_CLAW } from './fot.js';
 import { MELEE } from '../../src/data/items.js';
 import { DOWNED } from '../../src/sim/combat.js';
 import { Medic, drawMed } from './fmed.js';
-import { Parts, at, drawGun, drawMelee, drawViewMelee, facing, gunModel, joint, key, leftHand, rightHand } from './fmodel.js';
+import { Hurler, drawHurl } from './fhurl.js';
+import { Parts, at, curve, drawGun, drawMelee, drawViewMelee, facing, gunModel, joint, key, leftHand, rightHand } from './fmodel.js';
 import { hasHat, outfitOf } from './fsoldier.js';
 import { BEASTS } from './fbeast.js';
-import { DOWN, MATE, MOVES, SHAPES, ZOMB } from './fdata.js';
+import { DOWN, HURL, MATE, MOVES, SHAPES, ZOMB } from './fdata.js';
 import { CALM, carry, foreOf, loadWork, MateLoad, stowOf } from './fmate.js';
 import { between, drawHand } from './fhand.js';
 import { norm } from './fshape.js';
@@ -158,6 +159,8 @@ export function animate(A, e, dt, t = 1) {
   if (e.kind === 'player') {
     A.medic ??= new Medic();
     A.cure = A.medic.step(e.downed ? null : e.using, dt);
+    A.hurler ??= new Hurler();
+    A.hurl = A.hurler.step(e.downed ? null : e.windup, dt);
     if (A.seen !== e.shotN) [A.seen, A.gunT] = [e.shotN, A.seen === undefined ? 0 : DOWN.shot];
     A.gunT = Math.max(0, A.gunT - dt);
     const to = (k, on, s) => (A[k] = Math.max(0, Math.min(1, (A[k] ?? (on ? 1 : 0)) + (on ? dt / s : -dt / s))));
@@ -168,6 +171,9 @@ export function animate(A, e, dt, t = 1) {
     A.held = (A.held ?? 0) + ((e.downed && A.riseT / DOWNED.revive > DOWN.press[0] ? 1 : 0) - (A.held ?? 0)) * (1 - Math.exp(-9 * dt));
     A.crawl = (A.crawl ?? 0) + ((e.downed && Math.hypot(vx, vy) > 0.15 ? 1 : 0) - (A.crawl ?? 0)) * (1 - Math.exp(-5 * dt));
   }
+  if (!('threw' in A)) Object.assign(A, { threw: e.threwAt, tossT: null });
+  if (e.kind !== 'player' && A.threw !== e.threwAt) Object.assign(A, { threw: e.threwAt, tossT: 0 });
+  if (A.tossT !== null && (A.tossT += dt) > HURL.foe[0] + HURL.foe[1]) A.tossT = null;
   springTo(A, 'up', aimUp(e), 9, 0.85, dt);
   if (A.hitN !== e.hitN) {
     A.hitN = e.hitN;
@@ -524,7 +530,8 @@ function drawBody(out, M, q, side, { man, tool, arms, gun, work, free, turn, bac
       if (w) elbow[n] = see(solve(n === 'L' ? -1 : 1, spot(w))[1].o);
     }
     const parts = new Parts();
-    const { wrist, hold } = work(parts, elbow);
+    const { wrist, hold, flame } = work(parts, elbow);
+    if (flame) bones.fx = { flame: { at: spot(flame.at), k: flame.k } };
     const by = {};
     for (const [n, s] of [['L', -1], ['R', 1]]) {
       const idle = floor(idleAt(s));
@@ -616,6 +623,8 @@ function handsOf(e, A, M, t) {
 function workOf(e, A, t) {
   const heal = A.cure?.heal;
   if (heal) return Object.assign((out, elbow) => drawMed(out, heal, elbow), { at: 'med' });
+  const arm = A.hurl?.arm;
+  if (arm) return Object.assign((out, elbow) => drawHurl(out, arm, elbow), { at: 'med' });
   const act = A.loader?.act;
   if (act?.item?.kind === 'gun') return Object.assign(loadWork(act, A.lie ?? 0), { from: A.from });
   if (e.kind !== 'player') return null;
@@ -635,6 +644,15 @@ function workOf(e, A, t) {
     return { wrist: { R, L }, hold: M };
   };
   return Object.assign(pose, { at: 'blade', stow, two, from: A.from });
+}
+function foeToss(t) {
+  const [swing, back] = HURL.foe;
+  const k = Math.min(1, 0.35 + t / 0.07) * (1 - ease((t - swing) / back));
+  return {
+    k,
+    R: (B) => at(B, ...curve([[0, [0.24, 0.86, 0.2]], [0.07, [0.16, 0.8, 0.44]], [0.16, [0.02, 0.5, 0.5]], [swing, [-0.08, 0.24, 0.36]]], t)),
+    L: (B) => at(B, -0.16, 0.42, 0.4),
+  };
 }
 export function drawScav(out, e, t, A = newAnim(e)) {
   if (four(e)) return four(e)[2](out, e, t, A, strikeAt(e, t));
@@ -680,7 +698,7 @@ export function drawScav(out, e, t, A = newAnim(e)) {
   const yaw = e.pyaw + Math.atan2(Math.sin(e.yaw - e.pyaw), Math.cos(e.yaw - e.pyaw)) * t;
   const q = livePose(e, A, t);
   const M = size(facing(x, (A.hop ?? 0) + (e.plift ?? 0) + ((e.lift ?? 0) - (e.plift ?? 0)) * t, y, yaw));
-  const free = e.kind === 'player' ? handsOf(e, A, M, t) : null;
+  const free = e.kind === 'player' ? handsOf(e, A, M, t) : (A.tossT ?? null) !== null && !e.beast ? foeToss(A.tossT) : null;
   const work = free?.k >= 1 ? null : workOf(e, A, t);
   const turn = { old: A.elbow, max: A.elbowT ?? 0, now: {} };
   const keepHand = (bones) => {
